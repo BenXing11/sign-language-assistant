@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Calibrate your hand · Sign Language Assistant</title>
-  <meta name="description" content="Teach the fingerspelling classifier your own hand in about five minutes. Every recording stays in this browser.">
+  <meta name="description" content="Teach the fingerspelling classifier your own hand, one letter at a time. Every recording stays in this browser.">
   <meta name="theme-color" content="#0b0d10">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0d10'/%3E%3Cpath d='M11 22V13m4 9V10m4 12v-7m4 7v-4' stroke='%235eead4' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/web/css/style.css">
@@ -37,9 +37,10 @@
       <p class="eyebrow">Make it your hand</p>
       <h1>Calibrate</h1>
       <p class="lede">
-        The shipped model learned one stranger's hand. Teaching it yours takes about five
-        minutes: hold each letter three times, and the app keeps a private copy of your hand
-        shapes in this browser. Nothing is uploaded, and no recording is ever sent to a server.
+        The shipped model learned one stranger's hand. Teaching it yours is up to you: click
+        a letter, hold it three times, and the app keeps a private copy of that handshape in
+        this browser. It stops after each letter, so you set the pace. Nothing is uploaded, and
+        no recording is ever sent to a server.
       </p>
     </div>
 
@@ -62,15 +63,16 @@
             <h2>Letters</h2>
             <span class="counts-total" id="calibrate-total">0 of 24</span>
           </div>
-          <ul class="letters-grid" id="letters-grid" aria-label="Letters in this calibration"></ul>
+          <div class="letters-grid" id="letters-grid" role="group" aria-label="Letters to calibrate"></div>
+          <p class="hint" id="letter-hint">Click a letter once the camera is ready.</p>
         </div>
 
         <div class="field">
           <label for="holds-select">Holds per letter</label>
           <select id="holds-select">
-            <option value="2">2 — fastest, about 4 minutes</option>
-            <option value="3" selected>3 — recommended, about 5 minutes</option>
-            <option value="5">5 — most stable, about 8 minutes</option>
+            <option value="2">2 holds</option>
+            <option value="3" selected>3 holds — recommended</option>
+            <option value="5">5 holds — most stable</option>
           </select>
         </div>
 
@@ -80,14 +82,8 @@
         </div>
 
         <div class="actions">
-          <button id="start-btn" class="button button--primary" type="button" disabled>
-            Start calibration
-          </button>
           <button id="stop-btn" class="button button--rec" type="button" disabled>
-            Stop
-          </button>
-          <button id="skip-btn" class="button button--ghost" type="button" disabled>
-            Skip letter
+            Stop recording
           </button>
           <span class="stat-inline">Hand confidence <b id="stat-hand">—</b></span>
         </div>

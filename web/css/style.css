@@ -1409,12 +1409,9 @@ input:disabled {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 6px;
-  list-style: none;
-  padding: 0;
-  margin: 0;
 }
 
-.letters-grid li {
+.letters-grid button {
   font-family: var(--mono);
   font-size: 0.84rem;
   text-align: center;
@@ -1423,24 +1420,46 @@ input:disabled {
   border: 1px solid var(--line);
   color: var(--muted);
   background: #0d1116;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
 }
 
-.letters-grid li[data-state="done"] {
+.letters-grid button:hover:not(:disabled),
+.letters-grid button:focus-visible {
+  border-color: var(--line-2);
+  color: var(--ink);
+}
+
+.letters-grid button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.letters-grid button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.letters-grid button[data-state="done"] {
   border-color: rgba(94, 234, 212, 0.42);
   background: var(--accent-soft);
   color: var(--accent);
 }
 
-.letters-grid li[data-state="partial"] {
+.letters-grid button[data-state="partial"] {
   border-color: rgba(94, 234, 212, 0.24);
   color: #cbd5e1;
 }
 
-.letters-grid li[data-state="current"] {
+.letters-grid button[data-state="current"] {
   border-color: var(--accent);
   background: rgba(94, 234, 212, 0.22);
   color: var(--ink);
   font-weight: 700;
+}
+
+.letters-grid button[data-state="current"]:disabled {
+  opacity: 1;
 }
 
 .target-float {

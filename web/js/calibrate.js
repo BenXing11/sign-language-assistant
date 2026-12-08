@@ -2,7 +2,11 @@
 //
 // The dataset model is 97.5% accurate on its own signer and 66.7% on this
 // project's owner for the three letters recorded so far, with N read as S every
-// time. The fix is not a bigger model, it is five minutes of this hand.
+// time. The fix is not a bigger model, it is a few holds of this hand.
+//
+// One click = one letter. It records a short hold a few times, then stops, so the
+// target only changes when the user clicks the next letter. Auto-advancing read
+// as a race: the next letter appeared while the hand was still in the old shape.
 //
 // One hold = one saved sample, holding the letter for about half a second; the
 // burst inside it gives the layer a little natural jitter. Samples stay in this
@@ -25,7 +29,6 @@ const SETTLE_MS = 350; // let the new handshape land before sampling it
 const WAIT_MS = 2500; // how long to wait for a hand before asking for a retry
 const FRESH_MS = 300; // a detection older than this is not "the hand right now"
 const HOLD_REST_MS = 900; // beat between holds, so the letter can change
-const LETTER_REST_MS = 500;
 const MAX_ATTEMPTS = 2;
 
 const video = $("video");
@@ -40,9 +43,8 @@ const ui = {
   targetHold: $("target-hold"),
   holds: $("holds-select"),
   importFile: $("import-file"),
-  start: $("start-btn"),
+  hint: $("letter-hint"),
   stop: $("stop-btn"),
-  skip: $("skip-btn"),
   json: $("download-json"),
   clear: $("clear-btn"),
   progress: $("progress-text"),
@@ -59,9 +61,10 @@ const state = {
   lastHandLabel: "unknown",
   running: false,
   stopRequested: false,
-  skipRequested: false,
   current: null,
   ready: false,
+  buttons: new Map(),
+  gridKey: "",
 };
 
 /* ------------------------------------------------------------------ helpers */
@@ -160,27 +163,52 @@ function loadSaved() {
 
 /* ----------------------------------------------------------------- rendering */
 
-function renderGrid() {
-  const totals = counts();
-  const target = holdsPerLetter();
-
+/** Built once per letter list, so a running capture never destroys the buttons
+ *  under the pointer or the keyboard focus. */
+function buildGrid() {
   ui.grid.replaceChildren();
-  let done = 0;
+  state.buttons = new Map();
+  state.gridKey = letters().join("");
 
   for (const letter of letters()) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = letter;
+    button.addEventListener("click", () => {
+      runLetter(letter).catch(fail);
+    });
+    ui.grid.append(button);
+    state.buttons.set(letter, button);
+  }
+}
+
+function renderGrid() {
+  if (letters().join("") !== state.gridKey) buildGrid();
+  updateGrid();
+}
+
+function updateGrid() {
+  const totals = counts();
+  const target = holdsPerLetter();
+  let done = 0;
+
+  for (const [letter, button] of state.buttons) {
     const count = totals.get(letter) ?? 0;
-    const item = document.createElement("li");
-    item.textContent = letter;
     let itemState = "todo";
     if (letter === state.current) itemState = "current";
     else if (count >= target) itemState = "done";
     else if (count) itemState = "partial";
-    item.dataset.state = itemState;
+    button.dataset.state = itemState;
+    button.disabled = state.running || !state.ready;
+    button.setAttribute("aria-label", `${letter}: ${Math.min(count, target)} of ${target} holds`);
     if (count >= target) done += 1;
-    ui.grid.append(item);
   }
 
   ui.total.textContent = `${done} of ${letters().length}`;
+  ui.hint.textContent = state.ready
+    ? `Click a letter to record ${target} holds for it. It stops after that letter.`
+    : "Click a letter once the camera is ready.";
+
   const hasSamples = state.samples.length > 0;
   ui.json.disabled = !hasSamples || state.running;
   ui.clear.disabled = !hasSamples || state.running;
@@ -276,69 +304,76 @@ async function captureHold(label) {
 
 function setRunning(running) {
   state.running = running;
-  ui.start.disabled = running || !state.ready;
   ui.stop.disabled = !running;
-  ui.skip.disabled = !running;
   ui.holds.disabled = running;
   ui.importFile.disabled = running;
-  ui.start.textContent = running ? "Calibrating…" : state.samples.length ? "Continue calibration" : "Start calibration";
+  renderGrid();
 }
 
-async function runCalibration() {
-  const target = holdsPerLetter();
-  const totals = counts();
-  const queue = letters().filter((letter) => (totals.get(letter) ?? 0) < target);
-  const planned = queue.reduce((total, letter) => total + (target - (totals.get(letter) ?? 0)), 0);
-  const startCount = state.samples.length;
+function fail(error) {
+  console.error(error);
+  state.running = false;
+  state.current = null;
+  setTarget(null);
+  setRunning(false);
+  setCue("");
+  setStatus(`Recording stopped: ${error.message}`, { error: true });
+}
 
-  if (!queue.length) {
-    setStatus("Every letter already has enough holds. Clear or raise the holds to record more.");
+/**
+ * Record the handful of holds for one letter, then stop. The user picks every
+ * letter by hand: auto-advancing read as a race, because the next letter
+ * appeared while their hand was still in the previous shape.
+ */
+async function runLetter(label) {
+  if (state.running) return;
+  if (!state.ready) {
+    setStatus("The camera is still starting. Give it a moment.", { error: true });
+    return;
+  }
+
+  const target = holdsPerLetter();
+  const already = counts().get(label) ?? 0;
+
+  if (already >= target) {
+    setStatus(
+      `${label} already has ${already} holds. Press Clear to start over, or raise holds per letter to record more.`,
+    );
     return;
   }
 
   state.stopRequested = false;
-  state.skipRequested = false;
   setRunning(true);
   setStatus("");
+  let recorded = 0;
 
-  for (const label of queue) {
+  for (let hold = already; hold < target; hold += 1) {
     if (state.stopRequested) break;
 
-    const already = counts().get(label) ?? 0;
-    for (let hold = already; hold < target; hold += 1) {
-      if (state.stopRequested || state.skipRequested) break;
+    setTarget(label, hold);
+    setProgress(`${label} · hold ${hold + 1} of ${target}`, hold / target);
 
-      setTarget(label, hold);
-      setProgress(
-        `${label} · hold ${hold + 1} of ${target}`,
-        planned ? (state.samples.length - startCount) / planned : 0,
-      );
-
-      let sample = null;
-      for (let attempt = 1; attempt <= MAX_ATTEMPTS && !sample && !state.stopRequested; attempt += 1) {
-        sample = await captureHold(label);
-        if (!sample && !state.stopRequested) {
-          setCue("No hand — retrying");
-          await sleep(600);
-          setCue("");
-        }
-      }
-
-      if (sample) {
-        state.samples.push(sample);
-        persist();
-        renderGrid();
-        renderSummary();
-        setCue("Got it");
-        await sleep(450);
+    let sample = null;
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS && !sample && !state.stopRequested; attempt += 1) {
+      sample = await captureHold(label);
+      if (!sample && !state.stopRequested) {
+        setCue("No hand — retrying");
+        await sleep(600);
         setCue("");
       }
-      await sleep(HOLD_REST_MS);
     }
 
-    state.skipRequested = false;
-    setCue("");
-    await sleep(LETTER_REST_MS);
+    if (sample) {
+      state.samples.push(sample);
+      recorded += 1;
+      persist();
+      renderGrid();
+      renderSummary();
+      setCue("Got it");
+      await sleep(450);
+      setCue("");
+    }
+    await sleep(HOLD_REST_MS);
   }
 
   const stopped = state.stopRequested;
@@ -347,19 +382,31 @@ async function runCalibration() {
   setRunning(false);
   setCue("");
 
+  const total = counts().get(label) ?? 0;
+  renderSummary();
+
   if (stopped) {
-    renderSummary();
-    setStatus("Stopped. Press Continue calibration to pick up where you left off.");
+    setStatus(
+      `Stopped. ${label} has ${total} of ${target} holds; click ${label} again to add the rest.`,
+    );
     return;
   }
 
-  const layer = buildLayer();
-  const covered = layer?.classes.length ?? 0;
-  renderSummary();
+  if (total < target) {
+    setStatus(
+      recorded === 0
+        ? `No hand was seen for ${label}, so nothing was saved. Click ${label} to try again.`
+        : `Saved ${recorded} hold${recorded === 1 ? "" : "s"} for ${label}, which now has ${total} of ` +
+            `${target}. Click ${label} again to finish it, or pick another letter.`,
+    );
+    return;
+  }
+
+  const covered = buildLayer()?.classes.length ?? 0;
   setStatus(
-    covered
-      ? `Calibrated ${covered} letters from ${state.samples.length} holds. The live page now uses your hand.`
-      : `Recorded ${state.samples.length} holds. At least two letters need two holds each before the layer can help.`,
+    covered >= 2
+      ? `${label} is done with ${total} holds. Click the next letter. The live page now uses your hand for ${covered} letters.`
+      : `${label} is done with ${total} holds. Two letters with two or more holds each are needed before the live page can use them.`,
   );
 }
 
@@ -501,24 +548,9 @@ async function boot() {
 
 /* ------------------------------------------------------------------- events */
 
-ui.start.addEventListener("click", () => {
-  if (state.running) return;
-  runCalibration().catch((error) => {
-    console.error(error);
-    state.running = false;
-    setRunning(false);
-    setStatus(`Calibration stopped: ${error.message}`, { error: true });
-  });
-});
-
 ui.stop.addEventListener("click", () => {
   state.stopRequested = true;
   setCue("Stopping…");
-});
-
-ui.skip.addEventListener("click", () => {
-  state.skipRequested = true;
-  setCue("Skipping…");
 });
 
 ui.holds.addEventListener("change", () => {

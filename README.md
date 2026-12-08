@@ -35,10 +35,11 @@ whether the app reads their hand the same way a Deaf person would.
   chips to fingerspell. In this build word signs are off (no model, see
   Evaluation), so everything is fingerspelled. J and Z are struck through and
   labelled unsupported rather than silently dropped.
-- **`/calibrate` — make it your hand.** Hold each letter three times in front of
-  the camera and the app fits a small personal layer in the browser, in about
-  five minutes, for the letters it read wrong on you. Nothing is uploaded; the
-  calibration lives in `localStorage` and can be exported as JSON.
+- **`/calibrate` — make it your hand.** Click a letter, hold it three times, and
+  the app fits a small personal layer in the browser for that handshape. It stops
+  after each letter, so you set the pace and only the letter you pick changes.
+  Nothing is uploaded; the calibration lives in `localStorage` and can be
+  exported as JSON.
 - **`/record` — collect data.** Batch-record labelled letter frames or 1.2 s
   word-sign sequences, keep them in `localStorage`, export JSON or CSV.
 - **`/eval` — show the receipts.** Real measured numbers, a per-letter table, a
