@@ -1,0 +1,170 @@
+{
+  "per_class": {
+    "A": {
+      "kept": 297,
+      "dropped": 103,
+      "attempted": 400
+    },
+    "B": {
+      "kept": 295,
+      "dropped": 105,
+      "attempted": 400
+    },
+    "C": {
+      "kept": 258,
+      "dropped": 142,
+      "attempted": 400
+    },
+    "D": {
+      "kept": 343,
+      "dropped": 57,
+      "attempted": 400
+    },
+    "E": {
+      "kept": 321,
+      "dropped": 79,
+      "attempted": 400
+    },
+    "F": {
+      "kept": 385,
+      "dropped": 15,
+      "attempted": 400
+    },
+    "G": {
+      "kept": 332,
+      "dropped": 68,
+      "attempted": 400
+    },
+    "H": {
+      "kept": 312,
+      "dropped": 88,
+      "attempted": 400
+    },
+    "I": {
+      "kept": 325,
+      "dropped": 75,
+      "attempted": 400
+    },
+    "K": {
+      "kept": 373,
+      "dropped": 27,
+      "attempted": 400
+    },
+    "L": {
+      "kept": 352,
+      "dropped": 48,
+      "attempted": 400
+    },
+    "M": {
+      "kept": 262,
+      "dropped": 138,
+      "attempted": 400
+    },
+    "N": {
+      "kept": 196,
+      "dropped": 204,
+      "attempted": 400
+    },
+    "O": {
+      "kept": 324,
+      "dropped": 76,
+      "attempted": 400
+    },
+    "P": {
+      "kept": 277,
+      "dropped": 123,
+      "attempted": 400
+    },
+    "Q": {
+      "kept": 299,
+      "dropped": 101,
+      "attempted": 400
+    },
+    "R": {
+      "kept": 347,
+      "dropped": 53,
+      "attempted": 400
+    },
+    "S": {
+      "kept": 348,
+      "dropped": 52,
+      "attempted": 400
+    },
+    "T": {
+      "kept": 315,
+      "dropped": 85,
+      "attempted": 400
+    },
+    "U": {
+      "kept": 327,
+      "dropped": 73,
+      "attempted": 400
+    },
+    "V": {
+      "kept": 359,
+      "dropped": 41,
+      "attempted": 400
+    },
+    "W": {
+      "kept": 327,
+      "dropped": 73,
+      "attempted": 400
+    },
+    "X": {
+      "kept": 306,
+      "dropped": 94,
+      "attempted": 400
+    },
+    "Y": {
+      "kept": 344,
+      "dropped": 56,
+      "attempted": 400
+    },
+    "del": {
+      "kept": 270,
+      "dropped": 130,
+      "attempted": 400
+    },
+    "space": {
+      "kept": 235,
+      "dropped": 165,
+      "attempted": 400
+    }
+  },
+  "total": 8129,
+  "classes": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "H",
+    "I",
+    "K",
+    "L",
+    "M",
+    "N",
+    "O",
+    "P",
+    "Q",
+    "R",
+    "S",
+    "T",
+    "U",
+    "V",
+    "W",
+    "X",
+    "Y",
+    "del",
+    "space"
+  ],
+  "skipped_classes": [
+    "J",
+    "Z"
+  ],
+  "normalizer": "wrist-scale-v1",
+  "landmarker": "hand_landmarker.task float16, IMAGE mode, num_hands=1",
+  "source": "kaggle grassknoted/asl-alphabet"
+}

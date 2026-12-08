@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en" data-page="eval">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Evaluation · Sign Language Assistant</title>
+  <meta name="description" content="Measured accuracy of the fingerspelling classifier, separated into dataset hold-out and real webcam results.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0d10'/%3E%3Cpath d='M11 22V13m4 9V10m4 12v-7m4 7v-4' stroke='%235eead4' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/web/css/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="appbar">
+    <a class="brand" href="/">
+      <span class="brand__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <path d="M8 17V9.5M12 17V7M16 17v-5.5M20 17v-3"/>
+          <path d="M4 20h16" opacity=".45"/>
+        </svg>
+      </span>
+      <span class="brand__text">Sign Language Assistant</span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="/">Live camera</a>
+      <a href="/record">Record samples</a>
+      <a href="/eval" aria-current="page">Evaluation</a>
+    </nav>
+    <span class="stage-tag">Stage 2</span>
+  </header>
+
+  <main id="main" class="page">
+    <div class="page-head">
+      <p class="eyebrow">Measured, not claimed</p>
+      <h1>How well it actually works</h1>
+      <p class="lede">
+        Every number below was written by a training or evaluation script that ran on this
+        project's data. Nothing here is estimated, rounded up for effect, or copied from a paper.
+        Where something was not measured, the page says so.
+      </p>
+    </div>
+
+    <div id="eval-root" class="eval-grid" aria-live="polite">
+      <p class="load-note" id="eval-loading">Reading reports…</p>
+    </div>
+
+    <section class="panel panel--wide" aria-labelledby="method-title">
+      <h2 id="method-title" class="section-title">How the model sees a hand</h2>
+      <ol class="steps">
+        <li><b>The browser finds 21 landmarks</b> with MediaPipe, per frame, on your device.</li>
+        <li><b>They are normalised</b> to 63 numbers: moved to the wrist and divided by hand size, so distance from the camera stops mattering. Orientation is kept, because G and Q differ only by rotation.</li>
+        <li><b>A small network reads the numbers</b>, not the picture: 63 inputs, two hidden layers, softmax over 26 classes (A–Z without J and Z, plus <code>space</code> and <code>del</code>).</li>
+      </ol>
+      <p class="disclaimer">
+        Assistive proof of concept, not a replacement for a qualified interpreter. Fingerspelling
+        letters one at a time is not ASL grammar.
+      </p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Dataset: Kaggle ASL Alphabet · licences in CREDITS.md</span>
+    <span><a href="/">Live camera</a> · <a href="/api/eval">Raw report JSON</a> · <a href="/api/health">Health</a></span>
+  </footer>
+
+  <script type="module" src="/web/js/eval.js"></script>
+</body>
+</html>

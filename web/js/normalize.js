@@ -28,7 +28,13 @@ const MIDDLE_FINGER_MCP = 9;
 const round5 = (value) => Math.round(value * 1e5) / 1e5;
 
 function distance(a, b) {
-  return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+  // sqrt of the sum of squares rather than Math.hypot: hypot implementations
+  // differ in the last bits between JS engines and Python, and the parity test
+  // between this file and scripts/normalize.py must be exact.
+  const dx = a.x - b.x;
+  const dy = a.y - b.y;
+  const dz = a.z - b.z;
+  return Math.sqrt(dx * dx + dy * dy + dz * dz);
 }
 
 /**

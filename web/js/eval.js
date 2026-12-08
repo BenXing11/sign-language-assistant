@@ -1,0 +1,375 @@
+// Renders /api/eval. Deliberately dumb: it formats numbers and never computes
+// a score of its own, so a figure on this page can always be traced to a file.
+
+const root = document.getElementById("eval-root");
+
+/** Tiny DOM helper so the structure below stays readable. */
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key === "class") node.className = value;
+    else if (key === "text") node.textContent = value;
+    else node.setAttribute(key, value);
+  }
+  for (const child of children) {
+    if (child == null) continue;
+    node.append(child.nodeType ? child : document.createTextNode(child));
+  }
+  return node;
+}
+
+function percent(value) {
+  if (value == null) return "—";
+  return `${(value * 100).toFixed(1)}%`;
+}
+
+function figure(value) {
+  return value == null ? "—" : Number(value).toLocaleString("en-GB");
+}
+
+function card(title, eyebrow, ...body) {
+  return el(
+    "section",
+    { class: "panel eval-card", "aria-labelledby": `card-${eyebrow}` },
+    el("p", { class: "eyebrow", id: `card-${eyebrow}` }, title),
+    ...body,
+  );
+}
+
+function empty(message) {
+  return el("p", { class: "empty-note" }, message);
+}
+
+// ------------------------------------------------------------- dataset result
+
+function lettersCard(report) {
+  if (!report) {
+    return card(
+      "Dataset hold-out",
+      "letters",
+      empty(
+        "No training report yet. Run scripts/extract_letters.py and scripts/train_letters.py, " +
+          "then reload this page.",
+      ),
+    );
+  }
+
+  const accuracy = report.accuracy ?? {};
+  const split = report.split ?? {};
+
+  const stats = el(
+    "dl",
+    { class: "stats stats--four" },
+    stat("Train", percent(accuracy.train)),
+    stat("Validation", percent(accuracy.val)),
+    stat("Hold-out", percent(accuracy.test)),
+    stat("Hold-out, mirrored", percent(accuracy.test_mirrored_left_hand)),
+  );
+
+  const head = el(
+    "div",
+    { class: "metric" },
+    el("span", { class: "metric__value" }, percent(accuracy.test)),
+    el(
+      "span",
+      { class: "metric__label" },
+      `correct on ${figure(split.test)} held-out samples from the same signer`,
+    ),
+  );
+
+  // Per-class accuracy, weakest first so the honest part reads first.
+  const classes = report.classes ?? [];
+  const perClass = report.per_class ?? {};
+  const ordered = [...classes].sort(
+    (a, b) => (perClass[a]?.accuracy ?? 0) - (perClass[b]?.accuracy ?? 0),
+  );
+
+  const classList = el(
+    "div",
+    { class: "classgrid" },
+    ...ordered.map((label) => {
+      const entry = perClass[label] ?? {};
+      const value = entry.accuracy ?? 0;
+      return el(
+        "div",
+        { class: "classrow" },
+        el("span", { class: "classrow__label" }, label),
+        el(
+          "span",
+          { class: "classrow__bar" },
+          el("span", {
+            class: "classrow__fill",
+            style: `width:${Math.max(2, value * 100).toFixed(1)}%`,
+          }),
+        ),
+        el("span", { class: "classrow__value" }, percent(entry.accuracy)),
+      );
+    }),
+  );
+
+  const confusions = (report.top_confusions ?? []).slice(0, 8);
+  const confusionList = confusions.length
+    ? el(
+        "ul",
+        { class: "confusions" },
+        ...confusions.map((item) =>
+          el(
+            "li",
+            {},
+            el("b", {}, item.truth),
+            " read as ",
+            el("b", {}, item.predicted_as),
+            el("span", { class: "confusions__count" }, `× ${item.count}`),
+          ),
+        ),
+      )
+    : el("p", { class: "empty-note" }, "No misclassifications on the hold-out.");
+
+  return widen(
+    card(
+      "Dataset hold-out",
+      "letters",
+      head,
+      stats,
+      el(
+        "p",
+        { class: "caveat" },
+        report.caveat ??
+          "This measures the dataset, not your hand. The webcam result is reported separately.",
+      ),
+      el("h2", { class: "sub-title" }, "Per letter, weakest first"),
+      classList,
+      el("h2", { class: "sub-title" }, "Most frequent mistakes"),
+      confusionList,
+      el(
+        "details",
+        { class: "details" },
+        el("summary", {}, "Full confusion matrix"),
+        el("img", {
+          class: "confusion-image",
+          src: "/eval/confusion.png",
+          alt: "Confusion matrix of the letters model on the held-out split",
+          loading: "lazy",
+        }),
+      ),
+      el(
+        "p",
+        { class: "footnote" },
+        `${figure(report.samples)} samples · ${classes.length} classes · normalizer ${report.normalizer} · ` +
+          `split ${figure(split.train)} train / ${figure(split.val)} val / ${figure(split.test)} test`,
+      ),
+    ),
+  );
+}
+
+/** A card that takes the full grid width - used for the main result. */
+function widen(node) {
+  node.classList.add("eval-card--wide");
+  return node;
+}
+
+function stat(label, value) {
+  return el("div", { class: "stat" }, el("dt", {}, label), el("dd", {}, value));
+}
+
+// -------------------------------------------------------------- webcam result
+
+function webcamCard(report) {
+  if (!report) {
+    return card(
+      "Your webcam",
+      "webcam",
+      el("h2", { class: "sub-title" }, "Not measured yet"),
+      el(
+        "p",
+        { class: "body" },
+        "This is the number that decides whether the app is usable: the same classifier, " +
+          "reading the project owner's hand through a laptop camera in a real room. Record " +
+          "samples on the Record page, export the JSON, and run " +
+          "scripts/evaluate_webcam.py; the result appears here.",
+      ),
+    );
+  }
+
+  const coverage = report.coverage ?? {};
+  const stats = el(
+    "dl",
+    { class: "stats stats--four" },
+    stat("Samples", figure(report.samples)),
+    stat(
+      "Letters covered",
+      `${figure(coverage.letters_recorded)} / ${figure(coverage.letters_total)}`,
+    ),
+    stat("Mean confidence", report.confidence?.mean?.toFixed?.(3) ?? "—"),
+    stat(
+      `Below ${report.confidence?.threshold ?? 0.5}`,
+      figure(report.confidence?.below_threshold),
+    ),
+  );
+
+  const perClass = report.per_class ?? {};
+  const ordered = Object.keys(perClass).sort(
+    (a, b) => (perClass[a]?.accuracy ?? 0) - (perClass[b]?.accuracy ?? 0),
+  );
+
+  const classList = el(
+    "div",
+    { class: "classgrid" },
+    ...ordered.map((label) => {
+      const entry = perClass[label] ?? {};
+      const value = entry.accuracy ?? 0;
+      return el(
+        "div",
+        { class: "classrow" },
+        el("span", { class: "classrow__label" }, label),
+        el(
+          "span",
+          { class: "classrow__bar" },
+          el("span", {
+            class: "classrow__fill",
+            style: `width:${Math.max(2, value * 100).toFixed(1)}%`,
+          }),
+        ),
+        el("span", { class: "classrow__value" }, percent(entry.accuracy)),
+      );
+    }),
+  );
+
+  const missing = coverage.missing ?? [];
+  const confusions = (report.confusions ?? []).slice(0, 6);
+
+  return card(
+    "Your webcam",
+    "webcam",
+    el(
+      "div",
+      { class: "metric" },
+      el("span", { class: "metric__value" }, percent(report.accuracy?.overall)),
+      el("span", { class: "metric__label" }, "correct on your own recordings"),
+    ),
+    stats,
+    el("p", { class: "caveat" }, report.caveat ?? ""),
+    missing.length
+      ? el("p", { class: "body" }, `Not recorded yet: ${missing.join(", ")}.`)
+      : null,
+    el("h2", { class: "sub-title" }, "Per letter on your camera"),
+    classList,
+    confusions.length
+      ? el("h2", { class: "sub-title" }, "What it got wrong")
+      : null,
+    confusions.length
+      ? el(
+          "ul",
+          { class: "confusions" },
+          ...confusions.map((item) =>
+            el(
+              "li",
+              {},
+              el("b", {}, item.truth),
+              " read as ",
+              el("b", {}, item.predicted_as),
+              el("span", { class: "confusions__count" }, `× ${item.count}`),
+            ),
+          ),
+        )
+      : null,
+    el(
+      "p",
+      { class: "footnote" },
+      `measured ${report.measured_at ?? "unknown"} · ${(report.files ?? []).length} export file(s) · ` +
+        `model ${report.model?.name ?? "?"} v${report.model?.version ?? "?"}`,
+    ),
+  );
+}
+
+// --------------------------------------------------------------- word signs
+
+function wordsCard(report, status) {
+  if (!report) {
+    return card(
+      "Word signs",
+      "words",
+      el("h2", { class: "sub-title" }, "Not trained"),
+      el("p", { class: "body" }, status?.reason ?? "No word-sign report has been written yet."),
+      el(
+        "p",
+        { class: "body" },
+        "The app still works without them: it fingerspells letter by letter, which is the agreed " +
+          "fallback. Word signs are an addition, never a replacement.",
+      ),
+    );
+  }
+
+  return card(
+    "Word signs",
+    "words",
+    el(
+      "div",
+      { class: "metric" },
+      el("span", { class: "metric__value" }, percent(report.accuracy?.test)),
+      el("span", { class: "metric__label" }, "correct on held-out signers"),
+    ),
+    el("p", { class: "body" }, report.caveat ?? ""),
+  );
+}
+
+// ------------------------------------------------------------ extraction count
+
+function extractionCard(extraction) {
+  if (!extraction) return null;
+  const rows = Object.entries(extraction.per_class ?? {});
+  if (!rows.length) return null;
+
+  const attempted = extraction.total + rows.reduce((sum, [, v]) => sum + (v.dropped ?? 0), 0);
+  const kept = extraction.total;
+
+  return widen(
+    card(
+      "Images behind those numbers",
+      "extract",
+      el(
+        "p",
+        { class: "body" },
+        `${figure(kept)} of ${figure(attempted)} images produced a usable hand ` +
+          `(${percent(kept / attempted)}). The rest were dropped, not guessed: no hand found. ` +
+          `${(extraction.skipped_classes ?? []).join(" and ")} were left out because they need motion.`,
+      ),
+      el(
+        "p",
+        { class: "footnote" },
+        `${rows.length} classes · ${extraction.landmarker} · normalizer ${extraction.normalizer}`,
+      ),
+    ),
+  );
+}
+
+// ------------------------------------------------------------------ render
+
+try {
+  const response = await fetch("/api/eval");
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const data = await response.json();
+
+  const cards = [
+    lettersCard(data.letters),
+    webcamCard(data.webcam),
+    wordsCard(data.words, data.words_status),
+    extractionCard(data.letters_extraction),
+  ].filter(Boolean);
+
+  root.replaceChildren(...cards);
+
+  if (!data.letters) {
+    const note = el(
+      "p",
+      { class: "warning" },
+      "No trained model on this deployment yet, so the sections below show what is still missing.",
+    );
+    note.className = "warning warning--wide";
+    root.prepend(note);
+  }
+} catch (error) {
+  root.replaceChildren(
+    el("p", { class: "warning" }, `Could not load the evaluation reports: ${error.message}`),
+  );
+}

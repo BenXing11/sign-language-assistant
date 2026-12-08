@@ -693,6 +693,10 @@ input:disabled {
   padding: 8px 10px;
 }
 
+.warning--wide {
+  grid-column: 1 / -1;
+}
+
 /* ------------------------------------------------------------------ export */
 
 .export-row {
@@ -708,6 +712,226 @@ input:disabled {
   min-height: 44px;
   padding: 0 14px;
   font-size: 0.9rem;
+}
+
+/* ------------------------------------------------------------------- eval */
+
+.eval-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+  align-items: start;
+  margin-bottom: var(--gap);
+}
+
+.eval-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.eval-card--wide {
+  grid-column: 1 / -1;
+}
+
+.eval-card > .eyebrow,
+.panel--wide > .section-title {
+  margin-bottom: 0;
+}
+
+.panel--wide {
+  margin-top: 0;
+}
+
+.section-title {
+  font-size: 1.1rem;
+  letter-spacing: -0.01em;
+  font-weight: 650;
+  margin-bottom: 12px;
+}
+
+.sub-title {
+  font-size: 0.78rem;
+  font-family: var(--mono);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 600;
+  margin-top: 4px;
+}
+
+.metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.metric__value {
+  font-family: var(--mono);
+  font-size: clamp(2.3rem, 1.7rem + 2.4vw, 3.4rem);
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.metric__label {
+  color: var(--muted);
+  font-size: 0.86rem;
+  max-width: 42ch;
+}
+
+.stats--four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 4px;
+}
+
+.stats--four .stat dd {
+  font-size: 1.05rem;
+}
+
+.body {
+  color: var(--muted);
+  font-size: 0.9rem;
+  max-width: 66ch;
+}
+
+.caveat {
+  font-size: 0.84rem;
+  color: #fde68a;
+  background: rgba(251, 191, 36, 0.08);
+  border: 1px solid rgba(251, 191, 36, 0.24);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+}
+
+.empty-note {
+  color: var(--muted);
+  font-size: 0.9rem;
+  border: 1px dashed var(--line-2);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+}
+
+.footnote {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.load-note {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.classgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 7px 20px;
+}
+
+.classrow {
+  display: grid;
+  grid-template-columns: 3.1rem minmax(0, 1fr) 3rem;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+}
+
+.classrow__label {
+  font-family: var(--mono);
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.classrow__bar {
+  height: 6px;
+  border-radius: 999px;
+  background: #0a0d11;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.classrow__fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #2dd4bf, var(--accent));
+}
+
+.classrow__value {
+  font-family: var(--mono);
+  text-align: right;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.confusions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+.confusions b {
+  color: var(--ink);
+  font-family: var(--mono);
+  font-weight: 600;
+}
+
+.confusions__count {
+  font-family: var(--mono);
+  color: var(--muted);
+  margin-left: 6px;
+}
+
+.details {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.details summary {
+  cursor: pointer;
+  font-size: 0.86rem;
+  color: var(--muted);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+.details summary:hover {
+  color: var(--ink);
+}
+
+.confusion-image {
+  width: 100%;
+  height: auto;
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #fff;
+}
+
+.steps {
+  margin: 0;
+  padding-left: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  max-width: 70ch;
+}
+
+.steps b {
+  color: var(--ink);
+  font-weight: 620;
 }
 
 /* ------------------------------------------------------------------ footer */
@@ -739,6 +963,10 @@ input:disabled {
 @media (max-width: 980px) {
   .stage,
   .record {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .eval-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -780,6 +1008,10 @@ input:disabled {
 
   .field-row {
     grid-template-columns: 1fr;
+  }
+
+  .stats--four {
+    grid-template-columns: 1fr 1fr;
   }
 
   .actions .button {

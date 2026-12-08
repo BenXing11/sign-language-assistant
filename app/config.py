@@ -13,6 +13,9 @@ from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
+# Reports written by the training scripts. Committed, so the deployed app can
+# show real numbers instead of a claim.
+EVAL = ROOT / "eval"
 
 load_dotenv(ROOT / ".env")
 
@@ -45,8 +48,11 @@ WORD_LABELS = {
     "wait": "wait",
 }
 
-# The ASL Alphabet dataset ships these folder names alongside A-Z.
-CONTROL_LABELS = ("space", "del", "nothing")
+# Static control classes the model is trained on, from the ASL Alphabet
+# dataset's own folders. "nothing" is deliberately not a class: those images
+# contain no hand, the pipeline drops frameless images, and the app produces
+# that state itself when no hand is detected.
+CONTROL_LABELS = ("space", "del")
 
 LANDMARKER = {
     "package": "@mediapipe/tasks-vision",
