@@ -32,6 +32,11 @@ const guessFillEl = $("guess-fill");
 const guessNoteEl = $("guess-note");
 const wordStatusEl = $("word-status");
 const wordButton = $("btn-word");
+const tidyButton = $("btn-tidy");
+const tidiedEl = $("tidied");
+const tidiedTextEl = $("tidied-text");
+const tidiedNoteEl = $("tidied-note");
+const tidiedConfidenceEl = $("tidied-confidence");
 
 const stats = {
   fps: $("stat-fps"),
@@ -69,6 +74,9 @@ function flash(text) {
 }
 
 function renderTranscript() {
+  // Any edit makes a previous tidy-up stale.
+  tidiedEl.hidden = true;
+
   const text = state.tokens.join("");
   if (!text) {
     transcriptEl.replaceChildren(
@@ -212,6 +220,51 @@ async function loadWordsModel() {
   }
 }
 
+/* -------------------------------------------------------------------- tidy */
+
+async function tidy() {
+  const letters = state.tokens.join("").trim();
+  if (!letters) {
+    setStatus("Spell something first, then make it readable.", { error: true });
+    return;
+  }
+
+  tidyButton.disabled = true;
+  tidiedEl.hidden = false;
+  tidiedEl.dataset.tone = "info";
+  tidiedTextEl.textContent = "Reading your letters…";
+  tidiedConfidenceEl.textContent = "";
+  tidiedNoteEl.hidden = true;
+
+  try {
+    const response = await fetch("/api/cleanup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ letters }),
+    });
+    const body = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      tidiedEl.dataset.tone = "error";
+      tidiedTextEl.textContent = body.detail ?? `Could not tidy the text (HTTP ${response.status}).`;
+      return;
+    }
+
+    tidiedTextEl.textContent = body.text || letters;
+    tidiedConfidenceEl.textContent = body.confidence ? `${body.confidence} confidence` : "";
+    if (body.note) {
+      tidiedNoteEl.textContent = body.note;
+      tidiedNoteEl.hidden = false;
+    }
+  } catch (error) {
+    console.error(error);
+    tidiedEl.dataset.tone = "error";
+    tidiedTextEl.textContent = "Could not reach the server. Your spelled text is unchanged.";
+  } finally {
+    tidyButton.disabled = false;
+  }
+}
+
 /* --------------------------------------------------------------------- boot */
 
 function wireControls() {
@@ -227,6 +280,7 @@ function wireControls() {
   $("mode-letters").addEventListener("click", () => setMode("letters"));
   $("mode-words").addEventListener("click", () => setMode("words"));
   wordButton.addEventListener("click", startWordCapture);
+  tidyButton.addEventListener("click", tidy);
 }
 
 async function boot() {

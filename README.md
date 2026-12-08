@@ -5,7 +5,9 @@ both directions: sign to text (webcam, hand landmarks, a classifier, then an LLM
 that repairs the noisy letters), and speech to sign (Groq Whisper, shown as text
 plus fingerspelling).
 
-**Status: Stage 1 of 6 — scaffold and recording pages. No model yet.**
+**Status: Stage 4 of 6 — both directions work.** Fingerspelling becomes text, and
+speech becomes signing cues. Word-sign training is waiting on the Kaggle download
+finishing; until it does, the word mode says so and letters are the fallback.
 
 > **This is an assistive proof of concept, not a replacement for a qualified
 > interpreter.** Fingerspelling is not ASL grammar. J and Z need motion and are
@@ -23,11 +25,19 @@ whether the app reads their hand the same way a Deaf person would.
 
 ## What works today
 
-- `GET /` — live camera with 21 hand landmarks drawn on screen, fps and
-  handedness, all in the browser.
+- `GET /` — fingerspell to the webcam and watch letters become text. A letter is
+  committed only after six matching frames, so a passing hand types nothing.
+  "Make it readable with Groq" tidies the letter stream into a sentence.
+- `GET /talk` — the hearing person speaks (Whisper) or types; every word is shown
+  either as one of the 8 known word signs or as the letters to fingerspell. J and
+  Z are marked unsupported rather than silently dropped.
 - `GET /record` — record labelled samples (static letters, short word-sign
   sequences), download them as JSON or CSV, keep them in `localStorage` too.
-- `GET /api/health`, `GET /api/config` — service status and vocabulary.
+- `GET /eval` — the real measured numbers for the letters model, plus what the
+  webcam test showed. No invented results; missing reports say "not measured".
+- `GET /api/health`, `GET /api/config`, `GET /api/eval` — status, vocabulary and
+  reports. `POST /api/cleanup`, `/api/cues`, `/api/transcribe` do the Groq work
+  server-side, so the key never reaches the browser.
 
 ## Run it
 

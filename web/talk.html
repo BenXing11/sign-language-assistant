@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en" data-page="talk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Speak, and see how to sign it · Sign Language Assistant</title>
+  <meta name="description" content="Say something out loud and see which parts are word signs and which are fingerspelled, so a Deaf signer can read it.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0d10'/%3E%3Cpath d='M11 22V13m4 9V10m4 12v-7m4 7v-4' stroke='%235eead4' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/web/css/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="appbar">
+    <a class="brand" href="/">
+      <span class="brand__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <path d="M8 17V9.5M12 17V7M16 17v-5.5M20 17v-3"/>
+          <path d="M4 20h16" opacity=".45"/>
+        </svg>
+      </span>
+      <span class="brand__text">Sign Language Assistant</span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="/">Fingerspell</a>
+      <a href="/talk" aria-current="page">Speak</a>
+      <a href="/record">Record samples</a>
+      <a href="/eval">Evaluation</a>
+    </nav>
+    <span class="stage-tag">Stage 4</span>
+  </header>
+
+  <main id="main" class="page">
+    <section class="talk">
+      <div class="panel panel--form">
+        <div>
+          <p class="eyebrow">For the hearing person</p>
+          <h1>Speak, and see how to sign it</h1>
+          <p class="lede lede--tight">
+            Say what you mean in your own words. Speech is turned into text, then every word is
+            shown either as a word sign this app knows or as the letters to fingerspell.
+          </p>
+        </div>
+
+        <button id="btn-talk" class="button button--talk" type="button">
+          <span class="button__dot" aria-hidden="true"></span>
+          <span id="talk-label">Start speaking</span>
+        </button>
+        <p class="hint" id="talk-status" role="status" aria-live="polite">
+          Your voice is sent to Groq for transcription, then discarded. Nothing is stored.
+        </p>
+
+        <form id="type-form" class="type-form" novalidate>
+          <label class="field-label" for="type-input">Or type the sentence</label>
+          <div class="type-form__row">
+            <input id="type-input" class="input" type="text" autocomplete="off"
+                   placeholder="Hello, I need water please" maxlength="300">
+            <button class="button button--ghost" type="submit">Show cues</button>
+          </div>
+        </form>
+
+        <div class="notice notice--quiet">
+          <strong>This is a cue card, not a conversation.</strong>
+          The app knows 8 word signs. Everything else is fingerspelled one letter at a time.
+          Fingerspelling is not ASL grammar, so a Deaf signer is reading English letters,
+          not being spoken to in their language.
+        </div>
+
+        <p class="disclaimer">
+          Assistive proof of concept for a Deaf person at a pharmacy counter, or a hearing family
+          member learning to sign. Not a replacement for a qualified interpreter, and not a
+          substitute for learning ASL from Deaf teachers.
+        </p>
+      </div>
+
+      <div class="panel panel--result">
+        <p class="eyebrow">They said</p>
+        <p id="heard" class="heard" aria-live="polite">Nothing yet.</p>
+
+        <div class="summary" id="summary" hidden></div>
+
+        <ul id="cue-list" class="cue-list" aria-label="How to sign each word"></ul>
+
+        <p class="cue-empty" id="cue-empty">
+          Press the button, say a sentence, and the cues appear here in order.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Audio is sent to Groq only while you are recording. No video, no files kept.</span>
+    <span><a href="/">Fingerspell</a> · <a href="/eval">Evaluation</a> · <a href="/api/health">Health</a></span>
+  </footer>
+
+  <script type="module" src="/web/js/talk.js"></script>
+</body>
+</html>

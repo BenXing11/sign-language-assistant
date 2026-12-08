@@ -24,10 +24,11 @@
     </a>
     <nav class="nav" aria-label="Main">
       <a href="/" aria-current="page">Fingerspell</a>
+      <a href="/talk">Speak</a>
       <a href="/record">Record samples</a>
       <a href="/eval">Evaluation</a>
     </nav>
-    <span class="stage-tag">Stage 3</span>
+    <span class="stage-tag">Stage 4</span>
   </header>
 
   <main id="main" class="page">
@@ -58,6 +59,17 @@
             <button id="btn-space" class="button button--ghost" type="button">Space</button>
             <button id="btn-delete" class="button button--ghost" type="button">Delete</button>
             <button id="btn-clear" class="button button--ghost" type="button">Clear</button>
+          </div>
+          <button id="btn-tidy" class="button button--ghost button--wide" type="button">
+            Make it readable with Groq
+          </button>
+          <div id="tidied" class="tidied" hidden>
+            <div class="tidied__head">
+              <span class="eyebrow">Readable version</span>
+              <span id="tidied-confidence" class="tidied__confidence"></span>
+            </div>
+            <p id="tidied-text" class="tidied__text" aria-live="polite"></p>
+            <p id="tidied-note" class="tidied__note" hidden></p>
           </div>
         </div>
 
@@ -112,7 +124,7 @@
 
   <footer class="footer">
     <span>Local-only camera. No video is uploaded.</span>
-    <span><a href="/record">Record samples</a> · <a href="/eval">Evaluation</a> · <a href="/api/health">Health</a></span>
+    <span><a href="/talk">Speak</a> · <a href="/record">Record samples</a> · <a href="/eval">Evaluation</a> · <a href="/api/health">Health</a></span>
   </footer>
 
   <script type="module" src="/web/js/live.js"></script>
