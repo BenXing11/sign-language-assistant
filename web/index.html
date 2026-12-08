@@ -25,6 +25,7 @@
     <nav class="nav" aria-label="Main">
       <a href="/" aria-current="page">Fingerspell</a>
       <a href="/talk">Speak</a>
+      <a href="/calibrate">Calibrate</a>
       <a href="/record">Record samples</a>
       <a href="/eval">Evaluation</a>
     </nav>
@@ -82,6 +83,11 @@
           <p class="guess__note" id="guess-note">Show a letter to the camera.</p>
         </div>
 
+        <p class="personal-note">
+          <span id="personal-text">Using the shipped model.</span>
+          <a id="personal-link" href="/calibrate">Calibrate your hand</a>
+        </p>
+
         <div class="segmented" role="group" aria-label="What to recognise">
           <button id="mode-letters" class="segmented__button" type="button" aria-pressed="true">
             Letters
@@ -124,7 +130,7 @@
 
   <footer class="footer">
     <span>Local-only camera. No video is uploaded.</span>
-    <span><a href="/talk">Speak</a> · <a href="/record">Record samples</a> · <a href="/eval">Evaluation</a> · <a href="/api/health">Health</a></span>
+    <span><a href="/talk">Speak</a> · <a href="/calibrate">Calibrate</a> · <a href="/record">Record samples</a> · <a href="/eval">Evaluation</a> · <a href="/api/health">Health</a></span>
   </footer>
 
   <script type="module" src="/web/js/live.js"></script>

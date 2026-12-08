@@ -9,8 +9,9 @@
 
 import { createLandmarker, openCamera, startLoop, describeCameraError } from "./hands.js";
 import { createOverlay } from "./draw.js";
-import { normalizeLandmarks } from "./normalize.js";
+import { NORMALIZER, normalizeLandmarks } from "./normalize.js";
 import { loadMlp, predictMlp, bestClass } from "./mlp.js";
+import { buildPersonalModel, applyPersonal, calibrationRows } from "./personal.js";
 import { loadWords, predictWords, bestWord, resampleFrames } from "./words.js";
 import { createGate } from "./gate.js";
 
@@ -20,6 +21,7 @@ const COMMIT_CONFIDENCE = 0.62; // below this, show the guess but never type it
 const WORD_MS = 1200;
 const WORD_MIN_FRAMES = 8;
 const WORD_CONFIDENCE = 0.5;
+const CALIBRATION_KEY = "slr-calibration.v1";
 
 const video = $("video");
 const overlay = createOverlay($("overlay"), video);
@@ -37,6 +39,8 @@ const tidiedEl = $("tidied");
 const tidiedTextEl = $("tidied-text");
 const tidiedNoteEl = $("tidied-note");
 const tidiedConfidenceEl = $("tidied-confidence");
+const personalTextEl = $("personal-text");
+const personalLinkEl = $("personal-link");
 
 const stats = {
   fps: $("stat-fps"),
@@ -49,6 +53,7 @@ const state = {
   config: null,
   letters: null,
   words: null,
+  personal: null,
   mode: "letters",
   tokens: [],
   capturing: null,
@@ -123,7 +128,10 @@ function handleLetter(landmarks, now) {
   const vector = normalizeLandmarks(landmarks);
   if (!vector) return;
 
-  const probabilities = predictMlp(state.letters, vector);
+  let probabilities = predictMlp(state.letters, vector);
+  if (state.personal) {
+    probabilities = applyPersonal(state.letters.classes, probabilities, state.personal, vector);
+  }
   const best = bestClass(state.letters, probabilities);
   if (state.mode !== "letters") return;
 
@@ -220,6 +228,43 @@ async function loadWordsModel() {
   }
 }
 
+/* ------------------------------------------------------------------ personal */
+
+function renderPersonal() {
+  if (!state.personal) {
+    personalTextEl.textContent = "Using the shipped model.";
+    personalLinkEl.textContent = "Calibrate your hand";
+    personalLinkEl.href = "/calibrate";
+    return;
+  }
+  const count = state.personal.classes.length;
+  personalTextEl.textContent = `Using your calibrated hand for ${count} letter${count === 1 ? "" : "s"}.`;
+  personalLinkEl.textContent = "Recalibrate";
+  personalLinkEl.href = "/calibrate";
+}
+
+function loadCalibration() {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(CALIBRATION_KEY);
+  } catch {
+    return;
+  }
+  if (!raw) return;
+
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed.normalizer !== NORMALIZER) {
+      console.warn(`calibration used ${parsed.normalizer}, this build uses ${NORMALIZER}`);
+      return;
+    }
+    state.personal = buildPersonalModel(calibrationRows([{ samples: parsed.samples }]));
+  } catch (error) {
+    console.error("could not read the saved calibration", error);
+    state.personal = null;
+  }
+}
+
 /* -------------------------------------------------------------------- tidy */
 
 async function tidy() {
@@ -281,11 +326,21 @@ function wireControls() {
   $("mode-words").addEventListener("click", () => setMode("words"));
   wordButton.addEventListener("click", startWordCapture);
   tidyButton.addEventListener("click", tidy);
+
+  // Calibrating in another tab should take effect here without a reload.
+  window.addEventListener("storage", (event) => {
+    if (event.key !== CALIBRATION_KEY) return;
+    state.personal = null;
+    loadCalibration();
+    renderPersonal();
+  });
 }
 
 async function boot() {
   renderTranscript();
   wireControls();
+  loadCalibration();
+  renderPersonal();
 
   try {
     state.config = await fetch("/api/config").then((r) => r.json());

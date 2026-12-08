@@ -42,8 +42,12 @@ ambiguous, that is stated rather than guessed.
 
 ### Your own recordings
 
-Recorded in this app by the project owner and used only as a test set. Not
-distributed.
+Recorded in this app by the project owner. Two separate sets, never merged:
+
+- `data/webcam/` — the test set. Scored, never fitted.
+- `data/calibration/` — the session the personal layer learns from.
+
+Both stay on the owner's machine; not distributed.
 
 ## Libraries and models
 

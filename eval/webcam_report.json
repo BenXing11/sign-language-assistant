@@ -1,0 +1,75 @@
+{
+  "measured_at": "2026-12-08T13:03:47+00:00",
+  "source": "recordings exported from /record by the project owner",
+  "files": [
+    "session-1-nas.json.json"
+  ],
+  "samples": 15,
+  "accuracy": {
+    "overall": 0.6667
+  },
+  "coverage": {
+    "letters_recorded": 3,
+    "letters_total": 24,
+    "missing": [
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G",
+      "H",
+      "I",
+      "K",
+      "L",
+      "M",
+      "O",
+      "P",
+      "Q",
+      "R",
+      "T",
+      "U",
+      "V",
+      "W",
+      "X",
+      "Y"
+    ],
+    "word_samples_ignored": 0
+  },
+  "confidence": {
+    "mean": 0.957,
+    "below_threshold": 0,
+    "threshold": 0.5
+  },
+  "per_class": {
+    "N": {
+      "support": 5,
+      "correct": 0,
+      "accuracy": 0.0
+    },
+    "A": {
+      "support": 5,
+      "correct": 5,
+      "accuracy": 1.0
+    },
+    "S": {
+      "support": 5,
+      "correct": 5,
+      "accuracy": 1.0
+    }
+  },
+  "confusions": [
+    {
+      "truth": "N",
+      "predicted_as": "S",
+      "count": 5
+    }
+  ],
+  "model": {
+    "name": "letters-mlp",
+    "version": 1,
+    "dataset_test_accuracy": 0.9746
+  },
+  "normalizer": "wrist-scale-v1",
+  "caveat": "One person, one camera, one room, and a small number of samples. These recordings were never part of training. Treat the number as a rough signal about this setup, not as a benchmark of sign language recognition."
+}

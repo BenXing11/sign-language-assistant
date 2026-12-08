@@ -23,6 +23,7 @@ app = FastAPI(title="Sign Language Assistant", version=__version__)
 PAGES = {
     "/": "index.html",
     "/record": "record.html",
+    "/calibrate": "calibrate.html",
     "/eval": "eval.html",
     "/talk": "talk.html",
 }
@@ -87,9 +88,10 @@ def client_config() -> dict:
 def evaluation() -> dict:
     """Every measured number the app is allowed to display.
 
-    Three separate sources, never merged: the dataset hold-out, the project
-    owner's webcam recordings, and the raw extraction counts. If a report is
-    missing the key is null and the page says so.
+    Four separate sources, never merged: the dataset hold-out, the project
+    owner's webcam recordings, the personal calibration comparison, and the raw
+    extraction counts. If a report is missing the key is null and the page says
+    so.
     """
     words_ready = (config.ROOT / "data" / "raw" / "asl-signs" / "train.csv").exists()
     words_report = _report("words_report.json")
@@ -108,6 +110,7 @@ def evaluation() -> dict:
         "words": words_report,
         "words_extraction": _report("words_extract.json"),
         "webcam": _report("webcam_report.json"),
+        "personal": _report("personal_report.json"),
         "words_status": {
             "train_csv_downloaded": words_ready,
             "reason": words_reason,
@@ -174,6 +177,11 @@ def index() -> FileResponse:
 @app.get("/record", include_in_schema=False)
 def record() -> FileResponse:
     return FileResponse(config.WEB / PAGES["/record"])
+
+
+@app.get("/calibrate", include_in_schema=False)
+def calibrate() -> FileResponse:
+    return FileResponse(config.WEB / PAGES["/calibrate"])
 
 
 @app.get("/eval", include_in_schema=False)

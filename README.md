@@ -35,6 +35,10 @@ whether the app reads their hand the same way a Deaf person would.
   chips to fingerspell. In this build word signs are off (no model, see
   Evaluation), so everything is fingerspelled. J and Z are struck through and
   labelled unsupported rather than silently dropped.
+- **`/calibrate` — make it your hand.** Hold each letter three times in front of
+  the camera and the app fits a small personal layer in the browser, in about
+  five minutes, for the letters it read wrong on you. Nothing is uploaded; the
+  calibration lives in `localStorage` and can be exported as JSON.
 - **`/record` — collect data.** Batch-record labelled letter frames or 1.2 s
   word-sign sequences, keep them in `localStorage`, export JSON or CSV.
 - **`/eval` — show the receipts.** Real measured numbers, a per-letter table, a
@@ -63,7 +67,15 @@ Four pieces, each doing one job.
    `web/models/letters_mlp.json` (388 kB) and run by a short forward pass in
    `web/js/mlp.js`. `web/js/gate.js` owns when a prediction becomes a letter;
    `scripts/test_gate.mjs` covers the ways a fingerspelling app normally breaks.
-4. **Groq, server-side.** The raw letter stream goes to `openai/gpt-oss-20b`,
+4. **A personal layer, on device.** The dataset model learned one stranger's
+   hand, and on this project's owner it read N as S in five of five samples at
+   0.80–0.94 confidence. `/calibrate` records a few holds per letter, turns each
+   letter into one centroid in a shrunk, standardised landmark space, and mixes
+   that back into the classifier's own probabilities. It only redistributes mass
+   the base model already placed on a calibrated letter, and it rejects a frame
+   that matches none of them, so a hand it does not recognise falls back to the
+   shipped model exactly. `web/js/personal.js`, twin `scripts/personal.py`.
+5. **Groq, server-side.** The raw letter stream goes to `openai/gpt-oss-20b`,
    which adds spaces and punctuation and only fixes a letter when the intended
    word is obvious. The cleaned sentence is shown *under* the raw one, so a bad
    correction is visible. `whisper-large-v3-turbo` transcribes speech. The
@@ -96,11 +108,31 @@ Every number below comes from a real run; the reports are in `eval/` and on
 
 ### Webcam — the project owner's own recordings
 
-- **Not measured yet.** There are no recordings in `data/webcam/`, so `/eval`
-  says so. These recordings are never used for training.
-- To measure: record at `/record`, export JSON, save it in `data/webcam/`, then
+- **15 holds of N, A and S**, recorded in one session from the laptop camera:
+  the shipped model scores **66.7%**, with **N wrong in 5 of 5** — read as S at
+  0.80–0.94 confidence. Mean confidence on the wrong answers is 0.96, so the
+  failure is confident, not noisy.
+- 21 letters are not recorded yet, so this is a diagnostic of the worst letter,
+  not a benchmark. `/eval` prints the missing list next to the number.
+- To extend it: record at `/record`, export JSON, save it in `data/webcam/`, then
   `python scripts/evaluate_webcam.py`. It writes `eval/webcam_report.json` and
   the evaluation page shows it in its own card, separate from the dataset number.
+  These recordings are never used for training.
+
+### Personal calibration
+
+- The layer is fitted on one session and **must be scored on a different
+  session**. On the 15 holds above, fitting and scoring on the same session gives
+  base 10/15 → personal 15/15, which is memorisation, not a result; the report
+  flags that case as leaky and `/eval` refuses to present it as an improvement.
+- The safety measurement is the interesting one: fitted on those 15 holds, the
+  layer changes **0 of 1,219 predictions** on the Kaggle hold-out, a different
+  signer's hand. Every frame is rejected as "none of the calibrated letters", so
+  the personal layer cannot damage the general model for anyone else.
+- Honest numbers need three sessions: one to diagnose (`data/webcam/`), one to
+  calibrate (`data/calibration/`), one to test (a second file in
+  `data/webcam/`). `python scripts/evaluate_personal.py` reports base and
+  personalised accuracy side by side and keeps the two folders apart.
 
 ### Word signs — Kaggle ASL Signs
 
@@ -164,10 +196,14 @@ app/            FastAPI
 web/            vanilla JS frontend, no build step
   js/normalize.js landmarks maths, twin of scripts/normalize.py
   js/mlp.js       exported MLP forward pass
+  js/personal.js  per-signer calibration layer, twin of scripts/personal.py
   js/gate.js      when a prediction becomes a typed letter
   js/words.js     word-sign CNN interpreter + resampling
   models/         letters_mlp.json (388 kB); words_cnn.json when trained
 scripts/        dataset download, extraction, training, parity and behavioural tests
+   personal.py         the calibration maths (Python twin)
+   evaluate_webcam.py  scores recordings that were never trained on
+   evaluate_personal.py base vs calibrated, on a session the layer never saw
 data/           gitignored: raw datasets, extracted landmarks, webcam recordings
 eval/           committed reports and confusion matrix: the source of every number
 render.yaml     free-tier blueprint kept in sync with the live service
@@ -185,8 +221,10 @@ render.yaml     free-tier blueprint kept in sync with the live service
 ## Tests and checks
 
 ```bash
-node scripts/test_gate.mjs        # 9 checks: held shapes, flicker, low confidence, repeats
-python scripts/test_cues.py       # 13 checks: word signs, thank you, J/Z, digits
+node scripts/test_gate.mjs              # 9 checks: held shapes, flicker, low confidence, repeats
+python scripts/test_cues.py            # 13 checks: word signs, thank you, J/Z, digits
+python scripts/test_personal.py        # 15 checks: override, rejection, no invented mass
+python scripts/test_personal_parity.py # browser and Python fit the same layer
 python scripts/test_model_parity.py
 python scripts/check_secrets.py
 ```
@@ -203,8 +241,16 @@ repository for key-shaped strings and fails if it finds one.
 - J and Z need motion and are unsupported. Digits and symbols have no class at
   all; `/talk` says so instead of spelling around them.
 - The letters model was trained on **one signer on a clean background**. The
-  landmark representation reduces the gap, but does not remove it; the webcam
-  test is the number to trust for a new user, and it is not measured yet.
+  landmark representation reduces the gap, but does not remove it. On this
+  project's owner, the shipped model is confidently wrong about N, and the fix is
+  calibration, not a better dataset number.
+- Calibration is **per browser and per origin**. `localStorage` does not travel
+  between the laptop and the deployed site, so a calibration recorded on
+  `127.0.0.1` has to be exported and loaded again on the Render URL. It is also
+  one person's hand: calibrating on one signer does not help another, and the
+  layer is deliberately built so that it does no harm to the shipped model.
+- Calibration is scored on whole holds, not single frames, and a session used to
+  fit the layer can never be the session used to score it.
 - No word-sign model is shipped: the rate-limited download left only four signs
   with usable counts and none for yes/no, so word mode is off and everything is
   fingerspelled.

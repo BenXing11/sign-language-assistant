@@ -283,6 +283,13 @@ h1 {
   border-radius: 6px;
   padding: 3px 8px;
   pointer-events: none;
+  transition: opacity 0.16s ease;
+}
+
+/* The hint and a status message share the bottom strip of the video; hide the
+   hint while the status is up so the two never overlap. */
+.video-shell:has(.stage-status:not([hidden])) .video-hint {
+  opacity: 0;
 }
 
 .stage-status {
@@ -1263,6 +1270,15 @@ input:disabled {
   font-size: 0.8rem;
 }
 
+/* Base vs personal reads as "0.0% -> 100.0%", so the value column is wider. */
+.classgrid--pair {
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+}
+
+.classrow--pair {
+  grid-template-columns: 2.4rem minmax(0, 1fr) 8.6rem;
+}
+
 .classrow__label {
   font-family: var(--mono);
   color: var(--ink);
@@ -1381,6 +1397,127 @@ input:disabled {
   text-decoration: underline;
 }
 
+/* -------------------------------------------------------------- calibration */
+
+.calibrate-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.letters-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.letters-grid li {
+  font-family: var(--mono);
+  font-size: 0.84rem;
+  text-align: center;
+  padding: 8px 0;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  background: #0d1116;
+}
+
+.letters-grid li[data-state="done"] {
+  border-color: rgba(94, 234, 212, 0.42);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.letters-grid li[data-state="partial"] {
+  border-color: rgba(94, 234, 212, 0.24);
+  color: #cbd5e1;
+}
+
+.letters-grid li[data-state="current"] {
+  border-color: var(--accent);
+  background: rgba(94, 234, 212, 0.22);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.target-float {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--line-2);
+  background: rgba(5, 7, 10, 0.66);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+
+.target-float[hidden] {
+  display: none;
+}
+
+.target-float b {
+  font-size: 2.4rem;
+  line-height: 1;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  color: var(--accent);
+}
+
+.target-float span {
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.personal-note {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.personal-note a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.personal-note a:hover {
+  text-decoration: underline;
+}
+
+input[type="file"] {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-2);
+  background-color: var(--panel-2);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8rem;
+}
+
+input[type="file"]::file-selector-button {
+  margin-right: 10px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--line-2);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+input[type="file"]::file-selector-button:hover {
+  border-color: var(--accent);
+}
+
 /* -------------------------------------------------------------- responsive */
 
 @media (max-width: 980px) {
@@ -1395,7 +1532,12 @@ input:disabled {
   }
 
   .video-shell--tall {
-    position: static;
+    /* Keep the containing block: the cue, status and target badge are absolute
+       children, and `static` would let them escape the video box. `top: auto`
+       cancels the sticky offset, which would otherwise shift a relative box
+       down and overlap the panel. */
+    position: relative;
+    top: auto;
   }
 
   .panel .button--primary {
@@ -1422,11 +1564,16 @@ input:disabled {
     order: 3;
     width: 100%;
     margin-left: 0;
+    flex-wrap: wrap;
   }
 
   .nav a {
-    flex: 1;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 8px 10px;
+    font-size: 0.86rem;
     text-align: center;
+    white-space: nowrap;
     background: var(--panel-2);
   }
 

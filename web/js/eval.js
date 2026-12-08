@@ -282,6 +282,122 @@ function webcamCard(report) {
   );
 }
 
+// --------------------------------------------------------- personal calibration
+
+function personalCard(report) {
+  if (!report) {
+    return card(
+      "Your calibrated hand",
+      "calibration",
+      el("h2", { class: "sub-title" }, "Not measured yet"),
+      el(
+        "p",
+        { class: "body" },
+        "Calibration teaches the classifier this signer's own hand. To know whether it works, " +
+          "record one session on the Calibrate page, keep a second session apart as the test set, " +
+          "then run scripts/evaluate_personal.py. The result appears here next to the two " +
+          "numbers above, never merged with them.",
+      ),
+    );
+  }
+
+  const accuracy = report.accuracy ?? {};
+  const calibration = report.calibration ?? {};
+  const test = report.test ?? {};
+  const perClass = report.per_class ?? {};
+  const ordered = Object.keys(perClass).sort(
+    (a, b) => (perClass[a]?.personal_accuracy ?? 0) - (perClass[b]?.personal_accuracy ?? 0),
+  );
+
+  const rows = el(
+    "div",
+    { class: "classgrid classgrid--pair" },
+    ...ordered.map((label) => {
+      const entry = perClass[label] ?? {};
+      const value = entry.personal_accuracy ?? 0;
+      return el(
+        "div",
+        { class: "classrow classrow--pair" },
+        el("span", { class: "classrow__label" }, label),
+        el(
+          "span",
+          { class: "classrow__bar" },
+          el("span", {
+            class: "classrow__fill",
+            style: `width:${Math.max(2, value * 100).toFixed(1)}%`,
+          }),
+        ),
+        el(
+          "span",
+          { class: "classrow__value" },
+          `${percent(entry.base_accuracy)} → ${percent(entry.personal_accuracy)}`,
+        ),
+      );
+    }),
+  );
+
+  const confusions = (report.confusions ?? []).slice(0, 6);
+
+  return widen(
+    card(
+      "Your calibrated hand",
+      "calibration",
+      el(
+        "div",
+        { class: "metric" },
+        el("span", { class: "metric__value" }, percent(accuracy.personal)),
+        el(
+          "span",
+          { class: "metric__label" },
+          `correct after calibration, from ${percent(accuracy.base)} before it`,
+        ),
+      ),
+      el(
+        "dl",
+        { class: "stats stats--four" },
+        stat("Holds learned from", figure(calibration.holds)),
+        stat("Letters calibrated", figure((calibration.letters ?? []).length)),
+        stat("Holds tested", figure(test.holds)),
+        stat("Predictions changed", figure(accuracy.changed_predictions)),
+      ),
+      accuracy.leaky
+        ? el(
+            "p",
+            { class: "warning" },
+            "Calibration and test came from the same recording, so this number measures " +
+              "memorisation. Keep one session out and run it again.",
+          )
+        : null,
+      el("p", { class: "caveat" }, report.caveat ?? ""),
+      el("h2", { class: "sub-title" }, "Per letter, before and after"),
+      rows,
+      confusions.length ? el("h2", { class: "sub-title" }, "What it still gets wrong") : null,
+      confusions.length
+        ? el(
+            "ul",
+            { class: "confusions" },
+            ...confusions.map((item) =>
+              el(
+                "li",
+                {},
+                el("b", {}, item.truth),
+                " read as ",
+                el("b", {}, item.predicted_as),
+                el("span", { class: "confusions__count" }, `× ${item.count}`),
+              ),
+            ),
+          )
+        : null,
+      el(
+        "p",
+        { class: "footnote" },
+        `measured ${report.measured_at ?? "unknown"} · calibration ${(calibration.files ?? []).length} file(s) · ` +
+          `test ${(test.files ?? []).length} file(s) · layer ${report.layer?.version ?? "?"}`,
+      ),
+    ),
+  );
+}
+
 // --------------------------------------------------------------- word signs
 
 function wordsCard(report, status, extraction) {
@@ -430,6 +546,7 @@ try {
     lettersCard(data.letters),
     wordsCard(data.words, data.words_status, data.words_extraction),
     webcamCard(data.webcam),
+    personalCard(data.personal),
     extractionCard(data.letters_extraction),
   ].filter(Boolean);
 
