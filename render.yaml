@@ -1,17 +1,26 @@
-# Render blueprint. Free tier; the service sleeps when idle, so the first
-# request after a while takes ~30-60 s (the UI warns about this in Stage 5).
+# Render blueprint, kept in sync with the service that is actually live:
+#   https://sign-language-assistant-o25z.onrender.com
+#
+# Free tier: the instance sleeps when idle, so the first request after a quiet
+# spell takes up to a minute. All model inference happens in the browser, so a
+# sleeping server only affects page loads and the two Groq proxies.
 services:
   - type: web
     name: sign-language-assistant
     runtime: python
     plan: free
+    region: oregon
+    autoDeploy: true
+    healthCheckPath: /api/health
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.10
+      # Set in the dashboard, never in git. Marking it sync:false is what makes
+      # Render prompt for it instead of storing a placeholder.
       - key: GROQ_API_KEY
-        sync: false          # set by hand in the dashboard, never in git
+        sync: false
       - key: LLM_MODEL
         value: openai/gpt-oss-20b
       - key: WHISPER_MODEL

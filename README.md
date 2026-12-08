@@ -5,9 +5,12 @@ both directions: sign to text (webcam, hand landmarks, a classifier, then an LLM
 that repairs the noisy letters), and speech to sign (Groq Whisper, shown as text
 plus fingerspelling).
 
-**Status: Stage 4 of 6 — both directions work.** Fingerspelling becomes text, and
+**Status: Stage 5 of 6 — live on Render.** Fingerspelling becomes text, and
 speech becomes signing cues. Word-sign training is waiting on the Kaggle download
 finishing; until it does, the word mode says so and letters are the fallback.
+
+**Live: <https://sign-language-assistant-o25z.onrender.com>** — free tier, so the
+first request after an idle spell can take up to a minute.
 
 > **This is an assistive proof of concept, not a replacement for a qualified
 > interpreter.** Fingerspelling is not ASL grammar. J and Z need motion and are
@@ -51,6 +54,18 @@ uvicorn app.main:app --reload
 
 Open <http://127.0.0.1:8000>. The webcam needs `https://` or `localhost`; both
 paths are covered here, and Render serves HTTPS.
+
+### Deploy
+
+`render.yaml` describes the live service (free plan, Oregon, health check at
+`/api/health`, auto-deploy from `main`). Create it with Render → New → Blueprint
+and point it at this repo; Render asks for `GROQ_API_KEY` because the blueprint
+marks it `sync: false`. Nothing else needs setting. Pushing to `main` redeploys
+automatically.
+
+Keep the Groq key out of the repo and out of the browser: it exists only as a
+Render environment variable on the server, and every call is proxied through
+`/api/cleanup` or `/api/transcribe`.
 
 ## Layout
 
