@@ -284,7 +284,7 @@ function webcamCard(report) {
 
 // --------------------------------------------------------------- word signs
 
-function wordsCard(report, status) {
+function wordsCard(report, status, extraction) {
   if (!report) {
     return card(
       "Word signs",
@@ -300,16 +300,94 @@ function wordsCard(report, status) {
     );
   }
 
-  return card(
-    "Word signs",
-    "words",
+  const split = report.split ?? {};
+  const accuracy = report.accuracy ?? {};
+  const perSign = report.per_sign ?? {};
+  const ordered = [...(report.signs ?? [])].sort(
+    (a, b) => (perSign[a]?.accuracy ?? 0) - (perSign[b]?.accuracy ?? 0),
+  );
+
+  const classList = el(
+    "div",
+    { class: "classgrid" },
+    ...ordered.map((label) => {
+      const entry = perSign[label] ?? {};
+      const value = entry.accuracy ?? 0;
+      return el(
+        "div",
+        { class: "classrow" },
+        el("span", { class: "classrow__label" }, label),
+        el(
+          "span",
+          { class: "classrow__bar" },
+          el("span", {
+            class: "classrow__fill",
+            style: `width:${Math.max(2, value * 100).toFixed(1)}%`,
+          }),
+        ),
+        el("span", { class: "classrow__value" }, percent(entry.accuracy)),
+      );
+    }),
+  );
+
+  const confusions = (report.top_confusions ?? []).slice(0, 6);
+  const twoHanded = Object.entries(extraction?.per_sign ?? {})
+    .filter(([, value]) => (value.mean_left_motion_share ?? 0) > 0.35)
+    .map(([sign]) => sign);
+
+  return widen(
+    card(
+      "Word signs",
+      "words",
+      el(
+        "div",
+        { class: "metric" },
+        el("span", { class: "metric__value" }, percent(accuracy.test)),
+        el("span", { class: "metric__label" }, "correct on signers the model never saw"),
+      ),
     el(
-      "div",
-      { class: "metric" },
-      el("span", { class: "metric__value" }, percent(report.accuracy?.test)),
-      el("span", { class: "metric__label" }, "correct on held-out signers"),
+      "dl",
+      { class: "stats stats--four" },
+      stat("Sequences", figure(report.sequences)),
+      stat("Held-out signers", figure((split.held_out_participants ?? []).length)),
+      stat("Test", percent(accuracy.test)),
+      stat("Chance", percent(accuracy.chance)),
     ),
-    el("p", { class: "body" }, report.caveat ?? ""),
+    el("p", { class: "caveat" }, report.caveat ?? ""),
+    el("h2", { class: "sub-title" }, "Per sign, weakest first"),
+    classList,
+    confusions.length ? el("h2", { class: "sub-title" }, "Most frequent mistakes") : null,
+    confusions.length
+      ? el(
+          "ul",
+          { class: "confusions" },
+          ...confusions.map((item) =>
+            el(
+              "li",
+              {},
+              el("b", {}, item.truth),
+              " read as ",
+              el("b", {}, item.predicted_as),
+              el("span", { class: "confusions__count" }, `× ${item.count}`),
+            ),
+          ),
+        )
+      : null,
+    twoHanded.length
+      ? el(
+          "p",
+          { class: "body" },
+          `Two-handed in the data: ${twoHanded.join(", ")}. The app watches one hand, so these ` +
+            "signs are only partly visible to it and score accordingly.",
+        )
+      : null,
+    el(
+      "p",
+      { class: "footnote" },
+      `${split.method} · train ${figure(split.train)} / val ${figure(split.val)} / ` +
+        `test ${figure(split.test)} sequences · normalizer ${report.normalizer}`,
+    ),
+    ),
   );
 }
 
@@ -323,22 +401,20 @@ function extractionCard(extraction) {
   const attempted = extraction.total + rows.reduce((sum, [, v]) => sum + (v.dropped ?? 0), 0);
   const kept = extraction.total;
 
-  return widen(
-    card(
-      "Images behind those numbers",
-      "extract",
-      el(
-        "p",
-        { class: "body" },
-        `${figure(kept)} of ${figure(attempted)} images produced a usable hand ` +
-          `(${percent(kept / attempted)}). The rest were dropped, not guessed: no hand found. ` +
-          `${(extraction.skipped_classes ?? []).join(" and ")} were left out because they need motion.`,
-      ),
-      el(
-        "p",
-        { class: "footnote" },
-        `${rows.length} classes · ${extraction.landmarker} · normalizer ${extraction.normalizer}`,
-      ),
+  return card(
+    "Images behind those numbers",
+    "extract",
+    el(
+      "p",
+      { class: "body" },
+      `${figure(kept)} of ${figure(attempted)} images produced a usable hand ` +
+        `(${percent(kept / attempted)}). The rest were dropped, not guessed: no hand found. ` +
+        `${(extraction.skipped_classes ?? []).join(" and ")} were left out because they need motion.`,
+    ),
+    el(
+      "p",
+      { class: "footnote" },
+      `${rows.length} classes · ${extraction.landmarker} · normalizer ${extraction.normalizer}`,
     ),
   );
 }
@@ -352,8 +428,8 @@ try {
 
   const cards = [
     lettersCard(data.letters),
+    wordsCard(data.words, data.words_status, data.words_extraction),
     webcamCard(data.webcam),
-    wordsCard(data.words, data.words_status),
     extractionCard(data.letters_extraction),
   ].filter(Boolean);
 

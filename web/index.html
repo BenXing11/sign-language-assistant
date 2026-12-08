@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Live hand tracking · Sign Language Assistant</title>
-  <meta name="description" content="Live 21-point hand landmark tracking in the browser, the input for fingerspelling recognition.">
+  <title>Fingerspell to text · Sign Language Assistant</title>
+  <meta name="description" content="Fingerspell ASL letters to your webcam and watch them become text, on your device.">
   <meta name="theme-color" content="#0b0d10">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0d10'/%3E%3Cpath d='M11 22V13m4 9V10m4 12v-7m4 7v-4' stroke='%235eead4' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/web/css/style.css">
@@ -23,11 +23,11 @@
       <span class="brand__text">Sign Language Assistant</span>
     </a>
     <nav class="nav" aria-label="Main">
-      <a href="/" aria-current="page">Live camera</a>
+      <a href="/" aria-current="page">Fingerspell</a>
       <a href="/record">Record samples</a>
       <a href="/eval">Evaluation</a>
     </nav>
-    <span class="stage-tag">Stage 2</span>
+    <span class="stage-tag">Stage 3</span>
   </header>
 
   <main id="main" class="page">
@@ -35,58 +35,84 @@
       <div class="video-shell">
         <video id="video" playsinline muted aria-label="Your camera feed"></video>
         <canvas id="overlay" aria-hidden="true"></canvas>
+        <p id="cue" class="cue" aria-hidden="true"></p>
         <p id="stage-status" class="stage-status" role="status" aria-live="polite" hidden></p>
         <p class="video-hint">Preview is not mirrored, so what you see is what the model records.</p>
       </div>
 
-      <aside class="panel">
-        <p class="eyebrow">Landmark input</p>
-        <h1 id="live-title">Hand tracking, live</h1>
-        <p class="lede">
-          Twenty-one points per hand, detected on your device. This is the exact input the
-          fingerspelling classifier is trained on, so it is worth checking that it holds up in
-          your lighting before recording anything.
-        </p>
+      <aside class="panel panel--form">
+        <div>
+          <p class="eyebrow">Transcript</p>
+          <h1 id="live-title">Fingerspell, and it becomes text</h1>
+          <p class="lede lede--tight">
+            Hold each letter steady for a moment. It is added when the model has seen the same
+            hand shape several frames in a row, so a passing hand does not type anything.
+          </p>
+        </div>
 
-        <dl class="stats" aria-live="off">
-          <div class="stat">
-            <dt>Detections / s</dt>
-            <dd id="stat-fps">—</dd>
+        <div class="transcript-block">
+          <div id="transcript" class="transcript" role="status" aria-live="polite" aria-label="What you have spelled">
+            <span class="transcript__empty">Nothing spelled yet.</span>
           </div>
-          <div class="stat">
-            <dt>Hands</dt>
-            <dd id="stat-hand">—</dd>
+          <div class="toolbar">
+            <button id="btn-space" class="button button--ghost" type="button">Space</button>
+            <button id="btn-delete" class="button button--ghost" type="button">Delete</button>
+            <button id="btn-clear" class="button button--ghost" type="button">Clear</button>
           </div>
-          <div class="stat">
-            <dt>Handedness</dt>
-            <dd id="stat-side">—</dd>
+        </div>
+
+        <div class="guess" aria-live="off">
+          <div class="guess__head">
+            <span class="guess__label" id="guess">—</span>
+            <span class="guess__confidence" id="guess-confidence"></span>
           </div>
-          <div class="stat">
-            <dt>Confidence</dt>
-            <dd id="stat-score">—</dd>
-          </div>
+          <div class="guess__bar"><span class="guess__fill" id="guess-fill"></span></div>
+          <p class="guess__note" id="guess-note">Show a letter to the camera.</p>
+        </div>
+
+        <div class="segmented" role="group" aria-label="What to recognise">
+          <button id="mode-letters" class="segmented__button" type="button" aria-pressed="true">
+            Letters
+          </button>
+          <button id="mode-words" class="segmented__button" type="button" aria-pressed="false">
+            Word sign
+          </button>
+        </div>
+
+        <div id="word-panel" class="word-panel" hidden>
+          <button id="btn-word" class="button button--primary" type="button">
+            Record one sign (1.2 s)
+          </button>
+          <p class="hint" id="word-status">
+            Sign inside the frame, press, and hold the sign until it stops.
+          </p>
+        </div>
+
+        <dl class="stats stats--inline" aria-live="off">
+          <div class="stat"><dt>Frames / s</dt><dd id="stat-fps">—</dd></div>
+          <div class="stat"><dt>Hands</dt><dd id="stat-hand">—</dd></div>
+          <div class="stat"><dt>Handedness</dt><dd id="stat-side">—</dd></div>
+          <div class="stat"><dt>Confidence</dt><dd id="stat-score">—</dd></div>
         </dl>
-        <p class="footprint" id="stat-footprint">21 points · wrist-scale-v1</p>
 
-        <div class="notice">
-          <strong>Two letters are missing on purpose.</strong>
-          J and Z are drawn with motion, and a single-frame classifier cannot tell them apart.
+        <div class="notice notice--quiet">
+          <strong>J and Z are not recognised.</strong>
+          They are drawn with motion, and this classifier reads a single hand shape.
           They are marked unsupported rather than guessed.
         </div>
 
         <p class="disclaimer">
-          Assistive proof of concept. Fingerspelling is not ASL grammar, and this is not a
-          replacement for a qualified interpreter.
+          Assistive proof of concept for a Deaf person at a pharmacy counter, or a hearing family
+          member learning to sign. Fingerspelling letters one at a time is not ASL grammar, and
+          this is not a replacement for a qualified interpreter.
         </p>
-
-        <a class="button button--primary" href="/record">Record test samples</a>
       </aside>
     </section>
   </main>
 
   <footer class="footer">
     <span>Local-only camera. No video is uploaded.</span>
-    <span><a href="/record">Record samples</a> · <a href="/api/health">Health</a></span>
+    <span><a href="/record">Record samples</a> · <a href="/eval">Evaluation</a> · <a href="/api/health">Health</a></span>
   </footer>
 
   <script type="module" src="/web/js/live.js"></script>

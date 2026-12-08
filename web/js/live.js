@@ -1,11 +1,37 @@
+// The app: camera in, fingerspelled text out.
+//
+// Three rules keep the transcript readable:
+//   * a letter is only committed when the same shape wins several frames in a
+//     row, so a hand on its way to the next letter types nothing;
+//   * after committing, the same letter is ignored until the hand changes or
+//     disappears, so holding one shape does not type "llll";
+//   * low-confidence frames are shown as a live guess and never committed.
+
 import { createLandmarker, openCamera, startLoop, describeCameraError } from "./hands.js";
 import { createOverlay } from "./draw.js";
+import { normalizeLandmarks } from "./normalize.js";
+import { loadMlp, predictMlp, bestClass } from "./mlp.js";
+import { loadWords, predictWords, bestWord, resampleFrames } from "./words.js";
+import { createGate } from "./gate.js";
 
 const $ = (id) => document.getElementById(id);
+
+const COMMIT_CONFIDENCE = 0.62; // below this, show the guess but never type it
+const WORD_MS = 1200;
+const WORD_MIN_FRAMES = 8;
+const WORD_CONFIDENCE = 0.5;
 
 const video = $("video");
 const overlay = createOverlay($("overlay"), video);
 const statusEl = $("stage-status");
+const cueEl = $("cue");
+const transcriptEl = $("transcript");
+const guessEl = $("guess");
+const guessConfidenceEl = $("guess-confidence");
+const guessFillEl = $("guess-fill");
+const guessNoteEl = $("guess-note");
+const wordStatusEl = $("word-status");
+const wordButton = $("btn-word");
 
 const stats = {
   fps: $("stat-fps"),
@@ -13,10 +39,22 @@ const stats = {
   side: $("stat-side"),
   score: $("stat-score"),
 };
-const footprintEl = $("stat-footprint");
 
-let framesThisSecond = 0;
-let secondStartedAt = performance.now();
+const state = {
+  config: null,
+  letters: null,
+  words: null,
+  mode: "letters",
+  tokens: [],
+  capturing: null,
+  framesThisSecond: 0,
+  secondStartedAt: performance.now(),
+};
+
+// The gate owns "when does a shape become a letter"; see web/js/gate.js.
+let gate = createGate({ confidence: COMMIT_CONFIDENCE });
+
+/* ------------------------------------------------------------------ chrome */
 
 function setStatus(message, { error = false } = {}) {
   statusEl.textContent = message;
@@ -24,28 +62,189 @@ function setStatus(message, { error = false } = {}) {
   statusEl.dataset.tone = error ? "error" : "info";
 }
 
-function resetStats() {
-  stats.fps.textContent = "—";
-  stats.hand.textContent = "none";
-  stats.side.textContent = "—";
-  stats.score.textContent = "—";
+function flash(text) {
+  cueEl.textContent = text;
+  cueEl.classList.add("is-on");
+  setTimeout(() => cueEl.classList.remove("is-on"), 220);
+}
+
+function renderTranscript() {
+  const text = state.tokens.join("");
+  if (!text) {
+    transcriptEl.replaceChildren(
+      Object.assign(document.createElement("span"), {
+        className: "transcript__empty",
+        textContent: "Nothing spelled yet.",
+      }),
+    );
+    return;
+  }
+  transcriptEl.textContent = text;
+}
+
+function renderGuess(label, probability, note) {
+  guessEl.textContent = label ?? "—";
+  guessConfidenceEl.textContent = probability != null ? probability.toFixed(2) : "";
+  guessFillEl.style.width = probability != null ? `${Math.round(probability * 100)}%` : "0%";
+  guessNoteEl.textContent = note;
+}
+
+/** Commit what the user spelled: letters, space, or a whole word sign. */
+function append(text) {
+  state.tokens.push(...text);
+  renderTranscript();
+}
+
+function commitLetter(label) {
+  if (label === "space") {
+    append(" ");
+    flash("space");
+  } else if (label === "del") {
+    state.tokens.pop();
+    renderTranscript();
+    flash("delete");
+  } else {
+    append(label);
+    flash(label);
+  }
+}
+
+/* ------------------------------------------------------------------ letters */
+
+function handleLetter(hand, now) {
+  const vector = normalizeLandmarks(hand.landmarks);
+  if (!vector) return;
+
+  const probabilities = predictMlp(state.letters, vector);
+  const best = bestClass(state.letters, probabilities);
+  if (state.mode !== "letters") return;
+
+  const outcome = gate.frame(best.label, best.probability, now);
+
+  if (outcome.committed) {
+    commitLetter(outcome.committed);
+    renderGuess(best.label, best.probability, "Added. Change shape to continue.");
+    return;
+  }
+
+  if (outcome.state === "unsure") {
+    renderGuess(best.label, best.probability, "Not sure yet — hold the shape still.");
+  } else if (outcome.state === "locked") {
+    renderGuess(best.label, best.probability, "Letter already added. Change shape to continue.");
+  } else if (outcome.state === "holding") {
+    const left = outcome.remaining;
+    renderGuess(
+      best.label,
+      best.probability,
+      `Hold… ${left} more frame${left === 1 ? "" : "s"}`,
+    );
+  }
+}
+
+function handleNoHand(now) {
+  if (gate.idle(now) && state.mode === "letters") {
+    renderGuess(null, null, "Show a letter to the camera.");
+  }
+}
+
+/* -------------------------------------------------------------------- words */
+
+function startWordCapture() {
+  if (!state.words || state.capturing) return;
+  state.capturing = { frames: [], times: [], startedAt: performance.now() };
+  wordButton.disabled = true;
+  wordStatusEl.textContent = "Recording… hold the sign until it stops.";
+  setTimeout(finishWordCapture, WORD_MS);
+}
+
+function finishWordCapture() {
+  const capture = state.capturing;
+  state.capturing = null;
+  wordButton.disabled = false;
+  if (!capture) return;
+
+  if (capture.frames.length < WORD_MIN_FRAMES) {
+    wordStatusEl.textContent =
+      `Only ${capture.frames.length} frames with a hand — the sign needs a few more. Try again.`;
+    return;
+  }
+
+  const sequence = resampleFrames(capture.frames, state.words.frames);
+  if (!sequence) {
+    wordStatusEl.textContent = "That recording was too short to read. Try again.";
+    return;
+  }
+
+  const probabilities = predictWords(state.words, sequence);
+  const best = bestWord(state.words, probabilities);
+  const label = state.config?.words?.find((word) => word.token === best.label)?.label ?? best.label;
+
+  if (best.probability < WORD_CONFIDENCE) {
+    wordStatusEl.textContent =
+      `Not sure (${Math.round(best.probability * 100)}% for "${label}"). Nothing was added.`;
+    return;
+  }
+
+  append(`${label} `);
+  flash(label);
+  wordStatusEl.textContent =
+    `Added "${label}" at ${Math.round(best.probability * 100)}% from ${capture.frames.length} frames.`;
+}
+
+function setMode(mode) {
+  state.mode = mode;
+  $("mode-letters").setAttribute("aria-pressed", String(mode === "letters"));
+  $("mode-words").setAttribute("aria-pressed", String(mode === "words"));
+  $("word-panel").hidden = mode !== "words";
+  gate = createGate({ confidence: COMMIT_CONFIDENCE });
+  renderGuess(null, null, mode === "letters" ? "Show a letter to the camera." : "Record one sign.");
+
+  if (mode === "words" && !state.words) loadWordsModel();
+}
+
+async function loadWordsModel() {
+  try {
+    state.words = await loadWords("/web/models/words_cnn.json");
+    wordStatusEl.textContent = "Ready. Press, then hold the sign until it stops.";
+  } catch (error) {
+    console.error(error);
+    wordStatusEl.textContent = "Word signs are not available in this build. Letters still work.";
+  }
+}
+
+/* --------------------------------------------------------------------- boot */
+
+function wireControls() {
+  $("btn-space").addEventListener("click", () => append(" "));
+  $("btn-delete").addEventListener("click", () => {
+    state.tokens.pop();
+    renderTranscript();
+  });
+  $("btn-clear").addEventListener("click", () => {
+    state.tokens = [];
+    renderTranscript();
+  });
+  $("mode-letters").addEventListener("click", () => setMode("letters"));
+  $("mode-words").addEventListener("click", () => setMode("words"));
+  wordButton.addEventListener("click", startWordCapture);
 }
 
 async function boot() {
-  resetStats();
+  renderTranscript();
+  wireControls();
 
   try {
-    const config = await fetch("/api/config").then((r) => r.json());
-    if (footprintEl) {
-      footprintEl.textContent = `${config.landmarker.landmarks_per_hand} points · ${config.normalizer}`;
-    }
+    state.config = await fetch("/api/config").then((r) => r.json());
   } catch {
-    /* the config line is decoration; the camera still works without it */
+    /* labels fall back to the model's own class names */
   }
 
   try {
     setStatus("Loading the hand model (~8 MB, cached after the first load)…");
     const landmarker = await createLandmarker();
+
+    setStatus("Loading the fingerspelling classifier…");
+    state.letters = await loadMlp("/web/models/letters_mlp.json");
 
     setStatus("Waiting for camera permission…");
     const { stream } = await openCamera(video);
@@ -59,6 +258,7 @@ async function boot() {
       targetFps: 30,
       onResult(result) {
         const hands = result.landmarks ?? [];
+        const now = performance.now();
         overlay.draw(hands);
 
         const category = result.handedness?.[0]?.[0];
@@ -66,13 +266,32 @@ async function boot() {
         stats.side.textContent = category?.categoryName ?? "—";
         stats.score.textContent = category ? category.score.toFixed(2) : "—";
 
-        framesThisSecond += 1;
-        const now = performance.now();
-        if (now - secondStartedAt >= 1000) {
-          stats.fps.textContent = Math.round((framesThisSecond * 1000) / (now - secondStartedAt));
-          framesThisSecond = 0;
-          secondStartedAt = now;
+        state.framesThisSecond += 1;
+        if (now - state.secondStartedAt >= 1000) {
+          stats.fps.textContent = Math.round(
+            (state.framesThisSecond * 1000) / (now - state.secondStartedAt),
+          );
+          state.framesThisSecond = 0;
+          state.secondStartedAt = now;
         }
+
+        if (!hands.length) {
+          handleNoHand(now);
+          return;
+        }
+
+        const hand = hands[0];
+
+        if (state.capturing) {
+          const vector = normalizeLandmarks(hand.landmarks);
+          if (vector) {
+            state.capturing.frames.push(vector);
+            state.capturing.times.push(now);
+            wordStatusEl.textContent = `Recording… ${state.capturing.frames.length} frames.`;
+          }
+        }
+
+        if (state.mode === "letters") handleLetter(hand, now);
       },
     });
   } catch (error) {

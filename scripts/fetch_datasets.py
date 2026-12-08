@@ -21,6 +21,7 @@ import json
 import os
 import random
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -49,24 +50,61 @@ TOKEN = os.getenv("KAGGLE_KEY", "").strip()
 def api_get(path: str) -> bytes:
     if not TOKEN:
         raise SystemExit("KAGGLE_KEY is not set in .env")
-    request = urllib.request.Request(f"{API}{path}", headers={"Authorization": f"Bearer {TOKEN}"})
-    try:
-        with urllib.request.urlopen(request, timeout=120) as response:
-            return response.read()
-    except urllib.error.HTTPError as error:
-        body = error.read().decode("utf-8", "replace")[:300]
-        if error.code == 403 and "rules" in body:
-            raise SystemExit(
-                "Kaggle refused the download (HTTP 403):\n  " + body + "\n\n"
-                "The account that owns KAGGLE_KEY must accept the competition rules at\n"
-                "  https://www.kaggle.com/competitions/asl-signs/rules\n"
-                "and it must be the same account the token was created from."
-            ) from error
-        raise SystemExit(f"HTTP {error.code} for {path}: {body}") from error
+
+    # Kaggle answers 429 when a burst of downloads arrives; the fix is to wait
+    # and try again rather than to hammer it or to fail the whole run.
+    delay = 2.0
+    for attempt in range(1, 8):
+        request = urllib.request.Request(f"{API}{path}", headers={"Authorization": f"Bearer {TOKEN}"})
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response:
+                return response.read()
+        except urllib.error.HTTPError as error:
+            body = error.read().decode("utf-8", "replace")[:300]
+            if error.code == 429:
+                retry_after = error.headers.get("Retry-After")
+                wait = float(retry_after) if retry_after else delay
+                # The header can ask for an hour or more. Cap it so the run keeps
+                # checking whether the quota has reset instead of sleeping blind.
+                wait = min(wait, 900.0)
+                print(f"\r  rate limited, waiting {wait:.0f}s (attempt {attempt}/20)", end="", flush=True)
+                time.sleep(wait)
+                delay = min(delay * 2, 900)
+                continue
+            if error.code == 403 and "rules" in body:
+                raise SystemExit(
+                    "Kaggle refused the download (HTTP 403):\n  " + body + "\n\n"
+                    "The account that owns KAGGLE_KEY must accept the competition rules at\n"
+                    "  https://www.kaggle.com/competitions/asl-signs/rules\n"
+                    "and it must be the same account the token was created from."
+                ) from error
+            raise SystemExit(f"HTTP {error.code} for {path}: {body}") from error
+
+    raise SystemExit(f"HTTP 429 for {path}: still rate limited after 7 attempts")
+
+
+def api_download(relative_path: str, target: Path) -> int:
+    """Download one competition file, unwrapping the zip Kaggle serves it in.
+
+    Two quirks of this API: the whole file path has to be percent-encoded
+    (slashes included), and the response is a zip archive even for a single
+    file, so the bytes on the wire are not the bytes we want on disk.
+    """
+    encoded = urllib.parse.quote(relative_path, safe="")
+    data = api_get("/competitions/data/download/asl-signs/" + encoded)
+    if data[:2] == b"PK":
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            members = archive.namelist()
+            if not members:
+                raise SystemExit(f"empty archive for {relative_path}")
+            data = archive.read(members[0])
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(data)
+    return len(data)
 
 
 def download_to(path: str, target: Path) -> Path:
-    """Stream a large file to disk without holding it in memory."""
+    """Stream a large dataset download to disk without holding it in memory."""
     if not TOKEN:
         raise SystemExit("KAGGLE_KEY is not set in .env")
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -126,11 +164,9 @@ def words_available() -> bool:
 
 def read_train_csv() -> list[dict]:
     target = WORDS_DIR / "train.csv"
-    if not target.exists():
+    if not target.exists() or target.read_bytes()[:2] == b"PK":
         print("Downloading train.csv...")
-        target.parent.mkdir(parents=True, exist_ok=True)
-        with target.open("wb") as handle:
-            handle.write(api_get("/competitions/data/download/asl-signs/train.csv"))
+        api_download("train.csv", target)
 
     import csv
 
@@ -180,24 +216,32 @@ def fetch_words(per_sign: int) -> None:
 
     def grab(relative_path: str) -> tuple[str, int]:
         target = WORDS_DIR / relative_path
-        if target.exists():
+        if target.exists() and target.read_bytes()[:2] != b"PK":
             return relative_path, target.stat().st_size
-        data = api_get(f"/competitions/data/download/asl-signs/{relative_path}")
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(data)
-        return relative_path, len(data)
+        return relative_path, api_download(relative_path, target)
 
     done = 0
     total_bytes = 0
-    with ThreadPoolExecutor(max_workers=8) as pool:
+    failed = []
+    with ThreadPoolExecutor(max_workers=4) as pool:
         futures = {pool.submit(grab, path): path for path in chosen}
         for future in as_completed(futures):
-            _, size = future.result()
+            path = futures[future]
+            try:
+                _, size = future.result()
+            except Exception as error:
+                failed.append((path, str(error)[:120]))
+                continue
             total_bytes += size
             done += 1
             if done % 25 == 0 or done == len(chosen):
                 print(f"\r  {done}/{len(chosen)} files, {total_bytes / 1e6:.0f} MB", end="", flush=True)
     print()
+
+    if failed:
+        print(f"{len(failed)} file(s) could not be downloaded; re-run to retry them:")
+        for path, reason in failed[:5]:
+            print(f"  {path}: {reason}")
 
 
 def main() -> None:

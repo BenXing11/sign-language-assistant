@@ -69,17 +69,30 @@ def evaluation() -> dict:
     missing the key is null and the page says so.
     """
     words_ready = (config.ROOT / "data" / "raw" / "asl-signs" / "train.csv").exists()
+    words_report = _report("words_report.json")
+
+    if words_report:
+        words_reason = None
+    elif not words_ready:
+        words_reason = (
+            "The asl-signs competition data is not downloaded on this machine, so the "
+            "word-sign model has no training data and was not trained."
+        )
+    else:
+        words_reason = (
+            "The asl-signs landmark files are needed before the word-sign model can be "
+            "trained; only the index has been downloaded so far."
+        )
+
     return {
         "letters": _report("letters_report.json"),
         "letters_extraction": _report("letters_extract.json"),
-        "words": _report("words_report.json"),
+        "words": words_report,
+        "words_extraction": _report("words_extract.json"),
         "webcam": _report("webcam_report.json"),
         "words_status": {
             "train_csv_downloaded": words_ready,
-            "reason": None
-            if words_ready
-            else "The asl-signs competition data is not downloaded on this machine, "
-            "so the word-sign model has no training data and was not trained.",
+            "reason": words_reason,
         },
     }
 
