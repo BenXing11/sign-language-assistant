@@ -264,3 +264,22 @@ $("type-form").addEventListener("submit", async (event) => {
   showSentence(text);
   await requestCues(text);
 });
+
+/* ------------------------------------------------------------ model status */
+
+async function loadWordSignStatus() {
+  const note = $("words-note");
+  try {
+    const data = await fetch("/api/eval").then((response) => response.json());
+    if (data.words) return; // the word model is shipped; no note needed
+    const reason =
+      data.words_status?.reason ?? "Word-sign recognition is not available in this build.";
+    note.textContent = `Word-sign cards are unavailable in this build, so every reply is fingerspelled. ${reason}`;
+    note.hidden = false;
+  } catch (error) {
+    // A missing status note is not worth an error banner.
+    console.warn("word-sign status unavailable", error);
+  }
+}
+
+loadWordSignStatus();

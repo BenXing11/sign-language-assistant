@@ -27,7 +27,10 @@ ambiguous, that is stated rather than guessed.
   There is no CC/OSI licence stated anywhere on the page, so none is claimed here.
 - Contents: ~94,000 landmark sequences (parquet), 250-word vocabulary, recorded by
   Deaf signers with MediaPipe Holistic. We use hand landmarks only.
-- Used for: training the word-sign sequence model.
+- Intended for: the word-sign sequence model. Not trained — the Kaggle download
+  was rate-limited and left only four of the eight chosen signs with usable
+  counts (see README's Evaluation section). No model weights are derived from
+  this dataset in the shipped app.
 - Vocabulary note: `help` is **not** in the 250-word vocabulary, and `thank you`
   is stored as the single token `thankyou`. Our chosen eight words are
   `hello, thankyou, please, water, yes, no, sick, wait`.
@@ -49,11 +52,27 @@ distributed.
   `hand_landmarker.task` model (float16).
 - [FastAPI](https://fastapi.tiangolo.com/) — MIT.
 - [Uvicorn](https://www.uvicorn.org/) — BSD-3-Clause.
+- [httpx](https://www.python-httpx.org/) — BSD-3-Clause.
+- [python-multipart](https://github.com/Kludex/python-multipart) — Apache 2.0.
 - [Groq API](https://console.groq.com/docs/models) — models used:
   `openai/gpt-oss-20b` (gpt-oss-120b available as a fallback) and
   `whisper-large-v3-turbo`.
 - Training libraries (Stage 2): PyTorch, NumPy, pandas, scikit-learn, matplotlib —
   BSD/MIT/Apache family, see each project.
+
+## Hosting
+
+- [Render](https://render.com/) free web service — the app is served from
+  `sign-language-assistant-o25z.onrender.com`. Requests to Groq are made from
+  Render's servers, so audio and letter streams are handled there in transit.
+- [GitHub](https://github.com/BenXing11/sign-language-assistant) hosts the source.
+
+## What is committed
+
+Only code, the exported model weights, and the evaluation reports. The raw
+images, parquet sequences and webcam recordings stay in the gitignored `data/`
+directory and are never redistributed by this repository. The model weights are
+derived from the two datasets above and inherit their terms.
 
 ## Icons and type
 

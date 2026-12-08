@@ -103,8 +103,8 @@ def evaluation() -> dict:
         )
     else:
         words_reason = (
-            "The asl-signs landmark files are needed before the word-sign model can be "
-            "trained; only the index has been downloaded so far."
+            "Kaggle rate-limited the download: only hello, please, thank you and water arrived "
+            "in usable numbers, and none for yes or no. The eight-sign model was not trained."
         )
 
     return {
