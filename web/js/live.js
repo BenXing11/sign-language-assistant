@@ -119,8 +119,8 @@ function commitLetter(label) {
 
 /* ------------------------------------------------------------------ letters */
 
-function handleLetter(hand, now) {
-  const vector = normalizeLandmarks(hand.landmarks);
+function handleLetter(landmarks, now) {
+  const vector = normalizeLandmarks(landmarks);
   if (!vector) return;
 
   const probabilities = predictMlp(state.letters, vector);
@@ -337,7 +337,7 @@ async function boot() {
         const hand = hands[0];
 
         if (state.capturing) {
-          const vector = normalizeLandmarks(hand.landmarks);
+          const vector = normalizeLandmarks(hand);
           if (vector) {
             state.capturing.frames.push(vector);
             state.capturing.times.push(now);
