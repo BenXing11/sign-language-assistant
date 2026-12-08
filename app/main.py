@@ -94,18 +94,13 @@ def evaluation() -> dict:
     words_ready = (config.ROOT / "data" / "raw" / "asl-signs" / "train.csv").exists()
     words_report = _report("words_report.json")
 
-    if words_report:
-        words_reason = None
-    elif not words_ready:
-        words_reason = (
-            "The asl-signs competition data is not downloaded on this machine, so the "
-            "word-sign model has no training data and was not trained."
-        )
-    else:
-        words_reason = (
-            "Kaggle rate-limited the download: only hello, please, thank you and water arrived "
-            "in usable numbers, and none for yes or no. The eight-sign model was not trained."
-        )
+    # Same reason whether this is the laptop (which has partial data) or the
+    # deployment (which has none, because data/ is gitignored): the model was
+    # never trained, and that is the fact the page needs to report.
+    words_reason = None if words_report else (
+        "Kaggle rate-limited the download, so the eight-sign word model was not trained. "
+        "Its training data is not part of this deployment."
+    )
 
     return {
         "letters": _report("letters_report.json"),
