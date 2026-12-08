@@ -1,0 +1,18 @@
+# Render blueprint. Free tier; the service sleeps when idle, so the first
+# request after a while takes ~30-60 s (the UI warns about this in Stage 5).
+services:
+  - type: web
+    name: sign-language-assistant
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: GROQ_API_KEY
+        sync: false          # set by hand in the dashboard, never in git
+      - key: LLM_MODEL
+        value: openai/gpt-oss-20b
+      - key: WHISPER_MODEL
+        value: whisper-large-v3-turbo

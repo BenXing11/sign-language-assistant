@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en" data-page="live">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live hand tracking · Sign Language Assistant</title>
+  <meta name="description" content="Live 21-point hand landmark tracking in the browser, the input for fingerspelling recognition.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0d10'/%3E%3Cpath d='M11 22V13m4 9V10m4 12v-7m4 7v-4' stroke='%235eead4' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/web/css/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="appbar">
+    <a class="brand" href="/">
+      <span class="brand__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <path d="M8 17V9.5M12 17V7M16 17v-5.5M20 17v-3"/>
+          <path d="M4 20h16" opacity=".45"/>
+        </svg>
+      </span>
+      <span class="brand__text">Sign Language Assistant</span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="/" aria-current="page">Live camera</a>
+      <a href="/record">Record samples</a>
+    </nav>
+    <span class="stage-tag">Stage 1</span>
+  </header>
+
+  <main id="main" class="page">
+    <section class="stage" aria-labelledby="live-title">
+      <div class="video-shell">
+        <video id="video" playsinline muted aria-label="Your camera feed"></video>
+        <canvas id="overlay" aria-hidden="true"></canvas>
+        <p id="stage-status" class="stage-status" role="status" aria-live="polite" hidden></p>
+        <p class="video-hint">Preview is not mirrored, so what you see is what the model records.</p>
+      </div>
+
+      <aside class="panel">
+        <p class="eyebrow">Landmark input</p>
+        <h1 id="live-title">Hand tracking, live</h1>
+        <p class="lede">
+          Twenty-one points per hand, detected on your device. This is the exact input the
+          fingerspelling classifier is trained on, so it is worth checking that it holds up in
+          your lighting before recording anything.
+        </p>
+
+        <dl class="stats" aria-live="off">
+          <div class="stat">
+            <dt>Detections / s</dt>
+            <dd id="stat-fps">—</dd>
+          </div>
+          <div class="stat">
+            <dt>Hands</dt>
+            <dd id="stat-hand">—</dd>
+          </div>
+          <div class="stat">
+            <dt>Handedness</dt>
+            <dd id="stat-side">—</dd>
+          </div>
+          <div class="stat">
+            <dt>Confidence</dt>
+            <dd id="stat-score">—</dd>
+          </div>
+        </dl>
+        <p class="footprint" id="stat-footprint">21 points · wrist-scale-v1</p>
+
+        <div class="notice">
+          <strong>Two letters are missing on purpose.</strong>
+          J and Z are drawn with motion, and a single-frame classifier cannot tell them apart.
+          They are marked unsupported rather than guessed.
+        </div>
+
+        <p class="disclaimer">
+          Assistive proof of concept. Fingerspelling is not ASL grammar, and this is not a
+          replacement for a qualified interpreter.
+        </p>
+
+        <a class="button button--primary" href="/record">Record test samples</a>
+      </aside>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Local-only camera. No video is uploaded.</span>
+    <span><a href="/record">Record samples</a> · <a href="/api/health">Health</a></span>
+  </footer>
+
+  <script type="module" src="/web/js/live.js"></script>
+</body>
+</html>

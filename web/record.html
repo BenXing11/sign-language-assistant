@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en" data-page="record">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Record samples · Sign Language Assistant</title>
+  <meta name="description" content="Capture labelled hand landmark samples from your webcam as JSON or CSV.">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0d10'/%3E%3Cpath d='M11 22V13m4 9V10m4 12v-7m4 7v-4' stroke='%235eead4' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/web/css/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="appbar">
+    <a class="brand" href="/">
+      <span class="brand__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <path d="M8 17V9.5M12 17V7M16 17v-5.5M20 17v-3"/>
+          <path d="M4 20h16" opacity=".45"/>
+        </svg>
+      </span>
+      <span class="brand__text">Sign Language Assistant</span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="/">Live camera</a>
+      <a href="/record" aria-current="page">Record samples</a>
+    </nav>
+    <span class="stage-tag">Stage 1</span>
+  </header>
+
+  <main id="main" class="page">
+    <div class="page-head">
+      <p class="eyebrow">Your own test set</p>
+      <h1>Record samples</h1>
+      <p class="lede">
+        Every sign you record here is held back from training and used only to test. Aim for
+        20–30 samples per sign, and vary the things a real room varies: lighting, distance
+        from the camera, and how far you sit off-centre.
+      </p>
+    </div>
+
+    <section class="record" aria-label="Recording">
+      <div class="video-shell video-shell--tall">
+        <video id="video" playsinline muted aria-label="Your camera feed"></video>
+        <canvas id="overlay" aria-hidden="true"></canvas>
+        <p id="cue" class="cue" aria-hidden="true"></p>
+        <p id="stage-status" class="stage-status" role="status" aria-live="polite" hidden></p>
+        <p class="video-hint">Not mirrored · <span id="normalizer-note">wrist-scale-v1</span></p>
+      </div>
+
+      <div class="panel panel--form">
+        <form id="record-form" class="form" novalidate>
+          <div class="field">
+            <label for="label-select">Sign to record</label>
+            <select id="label-select" name="label"></select>
+            <p class="hint" id="unsupported-note"></p>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="sample-count">Samples in this batch</label>
+              <input id="sample-count" name="count" type="number" inputmode="numeric" min="1" max="100" value="25">
+            </div>
+            <div class="field">
+              <label for="tag-lighting">Lighting <span class="optional">optional</span></label>
+              <select id="tag-lighting" name="lighting">
+                <option value="">Not tagged</option>
+                <option>bright indoor</option>
+                <option>dim indoor</option>
+                <option>window / backlit</option>
+                <option>outdoor</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="tag-distance">Distance <span class="optional">optional</span></label>
+              <select id="tag-distance" name="distance">
+                <option value="">Not tagged</option>
+                <option>close (under 50 cm)</option>
+                <option>normal (50–80 cm)</option>
+                <option>far (over 80 cm)</option>
+              </select>
+            </div>
+          </div>
+
+          <p class="capture-note" id="capture-note">Static frame · hold the sign still</p>
+
+          <div class="actions">
+            <button id="start-btn" class="button button--primary" type="button" disabled>
+              Start recording
+            </button>
+            <button id="stop-btn" class="button button--rec" type="button" disabled>
+              Stop
+            </button>
+            <span class="stat-inline">Hand confidence <b id="stat-hand">—</b></span>
+          </div>
+        </form>
+
+        <div class="progress-block">
+          <div class="progress-track" role="progressbar" aria-label="Batch progress" aria-valuemin="0" aria-valuemax="100">
+            <div class="progress-bar" id="progress-bar"></div>
+          </div>
+          <p class="progress-text" id="progress-text">No samples captured yet</p>
+        </div>
+
+        <div class="counts-block">
+          <div class="counts-head">
+            <h2>Stored</h2>
+            <span class="counts-total" id="sample-total">0 samples stored</span>
+          </div>
+          <ul class="chips" id="sample-counts"></ul>
+          <p id="storage-warning" class="warning" hidden></p>
+        </div>
+
+        <div class="export-row">
+          <button id="download-json" class="button" type="button" disabled>Download JSON</button>
+          <button id="download-csv" class="button" type="button" disabled>Download CSV</button>
+          <button id="clear-btn" class="button button--ghost" type="button" disabled>Clear</button>
+        </div>
+
+        <div class="notice notice--quiet">
+          Samples are kept in this browser only. Download them and copy the file into
+          <code>data/own/</code> before running training.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Samples never leave this device until you download them.</span>
+    <span><a href="/">Live camera</a> · <a href="/api/config">Config</a></span>
+  </footer>
+
+  <script type="module" src="/web/js/record.js"></script>
+</body>
+</html>

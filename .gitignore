@@ -1,0 +1,25 @@
+# Secrets - never commit these
+.env
+.env.*
+!.env.example
+kaggle.json
+.kaggle/
+
+# Datasets and derived data (large, re-downloadable)
+data/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Vendored MediaPipe assets fetched by scripts/fetch_vendor.py
+web/vendor/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
