@@ -38,8 +38,9 @@ whether the app reads their hand the same way a Deaf person would.
 - **`/calibrate` — make it your hand.** Click a letter, hold it three times, and
   the app fits a small personal layer in the browser for that handshape. It stops
   after each letter, so you set the pace and only the letter you pick changes.
-  Nothing is uploaded; the calibration lives in `localStorage` and can be
-  exported as JSON.
+  A bad hold is removed with **Delete last hold**; clicking a finished letter
+  offers to replace it. Nothing is uploaded; the calibration lives in
+  `localStorage` and can be exported as JSON.
 - **`/record` — collect data.** Batch-record labelled letter frames or 1.2 s
   word-sign sequences, keep them in `localStorage`, export JSON or CSV.
 - **`/eval` — show the receipts.** Real measured numbers, a per-letter table, a

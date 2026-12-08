@@ -45,6 +45,7 @@ const ui = {
   importFile: $("import-file"),
   hint: $("letter-hint"),
   stop: $("stop-btn"),
+  undo: $("undo-btn"),
   json: $("download-json"),
   clear: $("clear-btn"),
   progress: $("progress-text"),
@@ -210,6 +211,9 @@ function updateGrid() {
     : "Click a letter once the camera is ready.";
 
   const hasSamples = state.samples.length > 0;
+  const last = state.samples.at(-1);
+  ui.undo.disabled = !hasSamples || state.running;
+  ui.undo.textContent = last ? `Delete last hold: ${last.label}` : "Delete last hold";
   ui.json.disabled = !hasSamples || state.running;
   ui.clear.disabled = !hasSamples || state.running;
 }
@@ -333,13 +337,20 @@ async function runLetter(label) {
   }
 
   const target = holdsPerLetter();
-  const already = counts().get(label) ?? 0;
+  let already = counts().get(label) ?? 0;
 
+  // A finished letter is the "I noticed later" case: offer to replace its holds
+  // rather than refusing, so any letter can be redone without clearing the set.
   if (already >= target) {
-    setStatus(
-      `${label} already has ${already} holds. Press Clear to start over, or raise holds per letter to record more.`,
-    );
-    return;
+    if (!confirm(`${label} already has ${already} holds. Replace them with ${target} new holds?`)) {
+      setStatus(`Kept the ${already} holds for ${label}.`);
+      return;
+    }
+    state.samples = state.samples.filter((sample) => sample.label !== label);
+    persist();
+    renderGrid();
+    renderSummary();
+    already = 0;
   }
 
   state.stopRequested = false;
@@ -407,6 +418,23 @@ async function runLetter(label) {
     covered >= 2
       ? `${label} is done with ${total} holds. Click the next letter. The live page now uses your hand for ${covered} letters.`
       : `${label} is done with ${total} holds. Two letters with two or more holds each are needed before the live page can use them.`,
+  );
+}
+
+function deleteLastHold() {
+  if (state.running || !state.samples.length) return;
+  const removed = state.samples.pop();
+  persist();
+  renderGrid();
+  renderSummary();
+
+  const target = holdsPerLetter();
+  const total = counts().get(removed.label) ?? 0;
+  setStatus(
+    total
+      ? `Deleted the last ${removed.label} hold. ${removed.label} now has ` +
+          `${Math.min(total, target)} of ${target}.`
+      : `Deleted the last ${removed.label} hold. ${removed.label} has none now; click it to record it.`,
   );
 }
 
@@ -552,6 +580,8 @@ ui.stop.addEventListener("click", () => {
   state.stopRequested = true;
   setCue("Stopping…");
 });
+
+ui.undo.addEventListener("click", deleteLastHold);
 
 ui.holds.addEventListener("change", () => {
   renderGrid();
