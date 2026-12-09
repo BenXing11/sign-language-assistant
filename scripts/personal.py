@@ -2,9 +2,9 @@
 
 The dataset model is trained on one stranger's hand. On a different signer the
 same handshape can land on the wrong side of a decision boundary, always the same
-way: measured on this project's owner, the model read M and N as S, D as X, Q as
-P, T as F and V as K in every calibration hold. Retraining on one person is not
-the fix; a small on-device layer that knows *this* hand is.
+way. Retraining on one person is not the fix; a small on-device layer that knows
+*this* hand is. It is only as good as the signs it was recorded with: a wrong
+shape teaches a wrong correction, so calibrate only with verified signs.
 
 An earlier version of this layer re-weighted all calibrated letters with a
 softmax plus an "other" hypothesis. It worked for three letters and broke for
@@ -30,9 +30,9 @@ This layer is therefore a correction, not a classifier:
     the target and nothing else, so the result is still a distribution and every
     uncalibrated letter keeps its probability.
 
-Measured on a separate session the layer never saw (72 holds, all 24 letters):
-base 66.7% -> 79.2%, nine holds fixed, none broken, and 0 of 1,219 predictions
-changed on the dataset signer's hold-out frames.
+The first measurement of this layer used webcam takes with incorrect handshapes;
+those numbers are retired to eval/archive/ and are not evidence about the layer.
+New evidence needs a correct-sign calibration take and a separate blind take.
 
 The browser twin is web/js/personal.js. Change one, change the other and run
 scripts/test_personal_parity.py.
@@ -56,12 +56,11 @@ MIN_SAMPLES = 2
 SHRINK = 0.5  # weight on within-class variance vs global variance
 FLOOR = 0.05  # floor for the per-dimension scale, in normalised units
 # A correction fires only when the frame is at most this many typical
-# within-class squared distances from the target centroid. Measured on the
-# owner's two sessions: the holds the layer fixes score 0.25-1.49, and the
-# nearest frame from a different signer (the dataset hold-out) that the base
-# model reads as a correction key scores 2.24. The gate therefore has a narrow
-# but real safe band, 1.5-2.2, and 2.0 is the value fixed before the blind
-# session was scored. 2.25 changes one prediction on another signer's hand.
+# within-class squared distances from the target centroid: an absolute test that
+# does not depend on how many letters were calibrated. 2.0 was the pre-registered
+# default and is kept until a correct-sign take justifies changing it. The gate
+# sets how far a frame may drift from the calibrated hand before the correction
+# gives up; evaluate_personal.py prints a sweep so the trade is visible.
 GATE = 2.0
 EPS = 1e-9
 

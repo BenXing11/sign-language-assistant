@@ -1,8 +1,9 @@
 // Calibration: teach the shipped classifier this person's hand.
 //
-// The dataset model is 97.5% accurate on its own signer and 66.7% on this
-// project's owner for the three letters recorded so far, with N read as S every
-// time. The fix is not a bigger model, it is a few holds of this hand.
+// The dataset model learned one stranger's hand. A different hand can land on
+// the wrong side of a decision boundary, always the same way. Calibrate only
+// with signs you have verified: a wrong shape teaches the layer the wrong shape,
+// which is what happened to the first take this project measured.
 //
 // One click = one letter. It adds a few holds for that letter, then stops, so
 // the target only changes when the user clicks the next letter. Auto-advancing
@@ -474,7 +475,8 @@ async function runLetter(label) {
   if (reading && reading.count * 2 > reading.holds) {
     setStatus(
       `${label} is done with ${total} holds. The shipped model reads your ${label} as ` +
-        `${reading.label} — calibration will fix that. Click the next letter.`,
+        `${reading.label}. If you are sure this is your ${label}, calibration can fix that; ` +
+        "otherwise check the shape first. Click the next letter.",
     );
     return;
   }

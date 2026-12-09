@@ -444,15 +444,16 @@ def main() -> int:
         },
         "normalizer": NORMALIZER,
         "caveat": (
-            "One signer, one camera, two takes 16 minutes apart on one day. The correction rule "
-            "and its gate were fixed before the second take was scored, but the owner had already "
-            "seen which letters the model misread, so expectation bias cannot be ruled out. "
-            "Calibration fixes only the confusions it saw on this hand, so a wrong base reading "
-            "that did not appear in the calibration session is left alone: 66.7% became 79.2%, not "
-            "100%. A layer scored on the session it learned from would overstate itself, which is "
-            "why the two folders are kept apart. Hold-averaged accuracy is also not what the app "
-            "types: the typed block replays the live gate frame by frame, and it is lower because "
-            "a hold can be right on average and still never gather enough steady frames to type."
+            "One signer, one camera, two separate takes. Calibration fixes only the confusions it "
+            "saw on this hand, so a wrong base reading that did not appear in the calibration "
+            "session is left alone: "
+            f"{report['accuracy']['base']:.1%} became {report['accuracy']['personal']:.1%}, not "
+            "100%. It is only as good as the signs it was recorded with: a wrong shape teaches a "
+            "wrong correction. A layer scored on the session it learned from would overstate "
+            "itself, which is why the calibration and test recordings are kept apart. "
+            "Hold-averaged accuracy is also not what the app types: the typed block replays the "
+            "live gate frame by frame, and it can be lower because a hold can be right on average "
+            "and still never gather enough steady frames to type."
         ),
     }
 

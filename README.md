@@ -37,13 +37,13 @@ whether the app reads their hand the same way a Deaf person would.
   labelled unsupported rather than silently dropped.
 - **`/calibrate` - make it your hand.** Click a letter, hold it three times, and
   the app runs the shipped classifier over those holds and shows what it reads
-  them as: *"the shipped model reads your N as S - calibration will fix that."*
-  Only a letter the model gets wrong the same way in most holds becomes a
-  correction, so a letter it already reads is never touched. Clicking a finished
-  letter **adds** holds instead of replacing them, because a drifting handshape
-  needs coverage; **Clear letter** removes one letter explicitly and **Delete
-  last hold** removes a single bad hold. The calibration lives in `localStorage`
-  and is used by the live page immediately.
+  them as. Only a letter the model gets wrong the same way in most holds becomes
+  a correction, so a letter it already reads is never touched. **Calibrate only
+  with signs you are sure are correct:** a wrong shape teaches the layer the
+  wrong shape. Clicking a finished letter **adds** holds instead of replacing
+  them, because a drifting handshape needs coverage; **Clear letter** removes one
+  letter explicitly and **Delete last hold** removes a single bad hold. The
+  calibration lives in `localStorage` and is used by the live page immediately.
 - **`/record` - collect a held-out check take.** Batch-record labelled letter
   holds (half a second each) or 1.2 s word-sign sequences, keep them in
   `localStorage`, export JSON or CSV. These are scored, never fitted; calibration
@@ -81,18 +81,18 @@ Four pieces, each doing one job.
    `web/js/mlp.js`. `web/js/gate.js` owns when a prediction becomes a letter;
    `scripts/test_gate.mjs` covers the ways a fingerspelling app normally breaks.
 4. **A personal correction layer, on device.** The dataset model learned one
-   stranger's hand, and on this project's owner it was confidently wrong about
-   six letters: M and N read as S, D as X, Q as P, T as F and V as K, every
-   hold. Retraining on one person would be the wrong fix; a small correction is
-   enough. `/calibrate` records a few holds per letter and standardises them in a
-   shrunk, per-dimension landmark space. Each calibrated letter becomes one
+   stranger's hand, so a different hand can land on the wrong side of a decision
+   boundary. `/calibrate` records a few holds per letter and standardises them in
+   a shrunk, per-dimension landmark space. Each calibrated letter becomes one
    centroid, and the shipped classifier's reading of those same holds decides the
-   map: `S → M`, `S → N`, `X → D`, and so on. A frame is corrected only if it sits
-   within a fixed multiple of the typical within-class distance of the target
-   centroid, an absolute test that does not care how many letters were
-   calibrated. A frame that fails it, or whose base reading is not in the map,
-   keeps the shipped distribution exactly. `web/js/personal.js`, twin
-   `scripts/personal.py`.
+   map. A frame is corrected only if it sits within a fixed multiple of the
+   typical within-class distance of the target centroid, an absolute test that
+   does not care how many letters were calibrated. A frame that fails it, or
+   whose base reading is not in the map, keeps the shipped distribution exactly.
+   It is opt-in and off until calibrated. `web/js/personal.js`, twin
+   `scripts/personal.py`. **The first take used to evaluate this layer was
+   mis-signed; those numbers are retired (see Evaluation). Calibrate only with
+   signs you have verified.**
 5. **Groq, server-side.** The raw letter stream goes to `openai/gpt-oss-20b`,
    which adds spaces and punctuation and only fixes a letter when the intended
    word is obvious. The cleaned sentence is shown *under* the raw one, so a bad
@@ -124,82 +124,36 @@ Every number below comes from a real run; the reports are in `eval/` and on
   consecutive frames are near-duplicates. 97.5% is therefore optimistic. The
   honest test of a new user is the webcam one.
 
-### Webcam — the project owner's own recordings
+### Webcam — retired first take
 
-- **72 holds covering all 24 letters** (three takes each), recorded from the
-  laptop camera in one session and scored by `scripts/evaluate_webcam.py`. The
-  shipped model gets **66.7% (48/72)**, mean confidence 0.868.
-- The errors are systematic, not noise: D read as X ×3, G as C ×3, M as S ×3,
-  N as S ×3, T as F ×3, X as T ×3, H as C ×2, V as U ×2, P as Q, S as A. Six of
-  the 24 letters never come out right.
-- An earlier 15-hold session on just N, A and S scored the same 66.7%, with N
-  wrong in 5 of 5 at 0.80–0.94 confidence, so the failure is confident rather
-  than hesitant.
-- These recordings are never used for training, and this is the honest number:
-  one signer, one camera, one room, one day. `/eval` shows it in its own card,
-  separate from the dataset number. To extend it, record a check take at
-  `/record` and press **Save check session**: on the local server it lands in
-  `data/sessions/`, then `python scripts/session_report.py --layer` scores each
-  take on its own. The older path (`export`, copy into `data/webcam/`, run
-  `python scripts/evaluate_webcam.py`) still works. Letter samples from this
-  build are half-second holds, so the same gate the app uses can be replayed
-  over them; the 72-hold take above predates that and is scored by its mean.
-- This 72-hold take doubles as the blind test for the layer below, so it was
-  recorded after the owner had seen which letters the shipped model misreads.
-  Treat 66.7% as this setup's number, not a population estimate; the earlier
-  15-hold take, recorded before that feedback, agrees with it.
+> **Retired, not a result.** The first webcam sessions were recorded with
+> incorrect handshapes. They measure the signer's formation errors, not the
+> classifier, so their figures are withdrawn: the 72-hold take scored 66.7%
+> (48/72), and a layer fitted to a second mis-signed take reported 79.2% (57/72)
+> and 43 → 51 of 72 typed. The reports are kept in `eval/archive/` and the
+> recordings in `data/archive/old-handshapes/`; do not cite them as the app's
+> accuracy.
+
+A clean baseline, recorded with correct one-handed ASL after clearing the old
+calibration, will replace them. The method is unchanged: `/record`, three holds
+per letter, **Save check session**, then
+`python scripts/evaluate_webcam.py <file>`. The number that replaces this section
+will come from that run, not from the old take.
 
 ### Personal calibration
 
-- The layer is fitted on a **separate session** and scored on the 72-hold one
-  above. Both sessions cover the alphabet, were recorded 16 minutes apart, and
-  share **zero** holds.
-- Result: **base 66.7% (48/72) → 79.2% (57/72)**. Nine holds changed, all nine
-  from wrong to right, and **none** from right to wrong: D (3, read as X), M (3,
-  read as S) and N (3, read as S). The other 21 letters were untouched.
-- That is the hold-averaged number. The app types from a live frame stream, so
-  the report also replays its gate (six steady frames at 0.62): **43 of 72 holds
-  would type the right letter before calibration and 51 after**. Wrong letters
-  typed fall from 17 to 8; "nothing typed" rises from 12 to 13. `/eval` prints
-  both, because a hold can be right on average and still never produce a letter.
-- The correction map learned from the calibration session was `X→D`, `S→{M,N}`,
-  `P→Q`, `F→T`, `K→V`.
-- This is the second design. The first re-weighted all calibrated letters and
-  gave a fixed score to an "other" class. It worked for three letters and broke
-  for twenty-four: one fixed score is always outvoted by twenty-four near-tied
-  letters, so it overrode a base model that was 99.6% confident and right, and
-  changed 197 of 1,219 predictions on the dataset signer. The rejection signal
-  had to be an absolute distance, not a competing hypothesis, so the layer was
-  rewritten as a correction with a gate. The old version is not on `/eval`; the
-  numbers above are the only ones this build claims.
-- The gate was fixed at 2.0 before the test session was scored, and the test
-  result is flat across a wide stretch: 1.5, 1.75, 2.0, 2.25, 2.5, 3.0 and 4.0 all
-  give 57/72 with nothing broken; only 1.0 and 1.25 lose fixes.
-- What does move is the other signer. The first dataset hold-out frame is
-  rewritten at a gate of 2.25, so the safe band for this calibration is about
-  1.5–2.2, and 2.0 sits at its top rather than in the middle. `/eval` prints the
-  sweep with an other-signer column so this is visible, not buried.
-- It is not a complete fix. 15 holds stay wrong because 12 are confusions the
-  calibration session never saw (this hand was read G→C, H→C, V→U and X→T in the
-  test take but not in the calibration take), and 3 are T holds that sit at
-  1.68–2.01× the allowed distance. Reaching them needs a gate near 4, where nine
-  of the other signer's 254 mapped frames are rewritten. That is the trade, and
-  it is not worth it.
-- The safety measurement: fitted on the owner's calibration session, the layer
-  changes **0 of 1,219 predictions** on the Kaggle hold-out, a different signer's
-  hand. Every frame is rejected, so the layer cannot damage the general model for
-  anyone else.
-- Caveats that belong next to the number: one signer, one camera, two takes, same
-  day; the owner had already seen the list of misread letters before recording
-  the test take, so expectation bias cannot be ruled out; and the correction
-  rule and its gate were frozen before the test session was scored. One detail
-  changed after scoring: the pre-registered map rule was "any hold disagrees",
-  the shipped rule is "most holds". Both were run on the test session and give
-  the same 57/72 with nothing broken, because the only extra mapping (A, from a
-  single hold of three) never fires. `python scripts/evaluate_personal.py
-  --test "data/webcam/24 letters resigned.json"` reproduces the report from the
-  calibration session and that take, and `/eval` prints both directions — fixed
-  and broken — rather than an average.
+- The v2 layer is still in the app as an opt-in correction, and its tests still
+  pass. The published evidence is withdrawn because the calibration and test
+  takes were recorded with incorrect handshapes: a layer fitted to a wrong shape
+  learns the wrong shape. The old report is in `eval/archive/`.
+- The design is unchanged: per-letter centroids in pooled-variance space, a map
+  only where the base model is systematically wrong, and an absolute distance
+  gate before anything is rewritten. `scripts/test_personal.py` and
+  `scripts/test_personal_parity.py` cover the maths and the browser port.
+- New evidence will be added only if the correct-sign baseline still shows
+  systematic errors. Then the layer is fitted on one take and scored on a
+  separate blind take; `/eval` will print fixed and broken separately, and the
+  gate sweep will show what happens to another signer's frames.
 
 ### Word signs — Kaggle ASL Signs
 
@@ -338,20 +292,21 @@ repository for key-shaped strings and fails if it finds one.
 - J and Z need motion and are unsupported. Digits and symbols have no class at
   all; `/talk` says so instead of spelling around them.
 - The letters model was trained on **one signer on a clean background**. The
-  landmark representation reduces the gap, but does not remove it. On this
-  project's owner, the shipped model is confidently wrong about six letters, and
-  the fix is calibration, not a better dataset number.
+  landmark representation reduces the gap, but does not remove it. The first
+  webcam take was recorded with incorrect handshapes and is retired, so there is
+  no current claim about this owner's hand until a correct-sign baseline is
+  scored. Calibration is the optional fix if a verified-correct sign still
+  misreads systematically.
 - Calibration is **per browser and per origin**. `localStorage` does not travel
   between the laptop and the deployed site, so a calibration recorded on
   `127.0.0.1` has to be exported and loaded again on the Render URL. It is also
   one person's hand: calibrating on one signer does not help another, and the
   layer is deliberately built so that it does no harm to the shipped model.
-- Calibration fixes only the confusions it actually saw. On a second take of the
-  same hand, G→C and X→T appeared that the calibration session never produced, so
-  they stay wrong: **79.2%, not 100%**.
-- Calibration is scored on whole holds and also through the typing gate: a hold
-  can be right on average and still never gather six steady frames. A session
-  used to fit the layer can never be the session used to score it.
+- Calibration fixes only the confusions it actually saw, and only when the
+  recorded sign is correct. A wrong shape teaches the wrong correction; that is
+  how the first take went wrong. It is scored on whole holds and also through
+  the typing gate, and a session used to fit the layer can never be the session
+  used to score it.
 - The delete shape cannot type. The model confuses it with ordinary letters, so
   a committed `del` is blocked and only the Delete button removes text; `space`
   still comes from the hand.

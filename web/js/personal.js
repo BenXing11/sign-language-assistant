@@ -2,9 +2,11 @@
 //
 // The dataset model is trained on one stranger's hand. On a different signer the
 // same handshape can land on the wrong side of a decision boundary, always the
-// same way: measured on this project's owner, the model read M and N as S, D as
-// X, Q as P, T as F and V as K in every calibration hold. Retraining on one
-// person is not the fix. A small on-device layer that knows *this* hand is.
+// same way. Retraining on one person is not the fix. A small on-device layer that
+// knows *this* hand is, but only if the calibration signs are correct: a wrong
+// shape teaches the wrong correction. The first take recorded for this project
+// used incorrect handshapes, so its measured result is retired to
+// eval/archive/ and is not evidence about the layer.
 //
 // An earlier version re-weighted all calibrated letters with a softmax plus an
 // "other" hypothesis. It worked for three letters and broke for twenty-four:
@@ -30,9 +32,9 @@
 //   * the correction moves alpha of the base's mass on the wrong letter onto the
 //     target and nothing else.
 //
-// Measured on a separate session the layer never saw (72 holds, all 24 letters):
-// base 66.7% -> 79.2%, nine holds fixed, none broken, and 0 of 1,219 predictions
-// changed on the dataset signer's hold-out frames.
+// The old measurement (72 holds, base 66.7% -> 79.2%) was recorded with wrong
+// handshapes and is archived, not published. New evidence requires a correct-sign
+// calibration take and a separate blind take.
 //
 // The Python twin is scripts/personal.py. Change one, change the other and run
 // scripts/test_personal_parity.py.

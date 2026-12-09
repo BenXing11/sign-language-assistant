@@ -1,15 +1,15 @@
 """Check that the browser's personal layer matches the Python twin.
 
     python scripts/test_personal_parity.py
-    python scripts/test_personal_parity.py data/webcam/session-1-nas.json
+    python scripts/test_personal_parity.py data/sessions/<calibration>.json
 
 The calibration maths decides which letter gets typed, so the browser and the
 evaluation script must run the same numbers. This reads the same recordings in
 both, fits the layer twice, and compares the fitted model and every output
 probability.
 
-Any real calibration recording works as input; the default is whatever is in
-data/webcam/. With no recordings it falls back to a synthetic set, which still
+Any real recording works as input; the default is whatever is in data/sessions/
+or data/webcam/. With no recordings it falls back to a synthetic set, which still
 catches a broken port even though it proves nothing about a real hand.
 """
 
@@ -68,7 +68,8 @@ def synthetic_payload() -> dict:
 def main() -> int:
     paths = [Path(arg) for arg in sys.argv[1:]]
     if not paths:
-        paths = sorted((ROOT / "data" / "webcam").glob("*.json"))
+        paths = sorted((ROOT / "data" / "sessions").glob("*.json"))
+        paths += sorted((ROOT / "data" / "webcam").glob("*.json"))
 
     payloads = []
     for path in paths:
