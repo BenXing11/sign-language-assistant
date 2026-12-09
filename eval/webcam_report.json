@@ -1,68 +1,196 @@
 {
-  "measured_at": "2026-12-08T13:03:47+00:00",
+  "measured_at": "2026-12-09T10:29:04+00:00",
   "source": "recordings exported from /record by the project owner",
   "files": [
-    "session-1-nas.json.json"
+    "24 letters resigned.json"
   ],
-  "samples": 15,
+  "samples": 72,
   "accuracy": {
     "overall": 0.6667
   },
   "coverage": {
-    "letters_recorded": 3,
+    "letters_recorded": 24,
     "letters_total": 24,
-    "missing": [
-      "B",
-      "C",
-      "D",
-      "E",
-      "F",
-      "G",
-      "H",
-      "I",
-      "K",
-      "L",
-      "M",
-      "O",
-      "P",
-      "Q",
-      "R",
-      "T",
-      "U",
-      "V",
-      "W",
-      "X",
-      "Y"
-    ],
+    "missing": [],
     "word_samples_ignored": 0
   },
   "confidence": {
-    "mean": 0.957,
-    "below_threshold": 0,
+    "mean": 0.8683,
+    "below_threshold": 4,
     "threshold": 0.5
   },
   "per_class": {
-    "N": {
-      "support": 5,
+    "A": {
+      "support": 3,
+      "correct": 3,
+      "accuracy": 1.0
+    },
+    "B": {
+      "support": 3,
+      "correct": 3,
+      "accuracy": 1.0
+    },
+    "C": {
+      "support": 3,
+      "correct": 3,
+      "accuracy": 1.0
+    },
+    "D": {
+      "support": 3,
       "correct": 0,
       "accuracy": 0.0
     },
-    "A": {
-      "support": 5,
-      "correct": 5,
+    "E": {
+      "support": 3,
+      "correct": 3,
+      "accuracy": 1.0
+    },
+    "F": {
+      "support": 3,
+      "correct": 3,
+      "accuracy": 1.0
+    },
+    "G": {
+      "support": 3,
+      "correct": 0,
+      "accuracy": 0.0
+    },
+    "H": {
+      "support": 3,
+      "correct": 1,
+      "accuracy": 0.3333
+    },
+    "I": {
+      "support": 3,
+      "correct": 3,
+      "accuracy": 1.0
+    },
+    "K": {
+      "support": 3,
+      "correct": 3,
+      "accuracy": 1.0
+    },
+    "L": {
+      "support": 3,
+      "correct": 3,
+      "accuracy": 1.0
+    },
+    "M": {
+      "support": 3,
+      "correct": 0,
+      "accuracy": 0.0
+    },
+    "N": {
+      "support": 3,
+      "correct": 0,
+      "accuracy": 0.0
+    },
+    "O": {
+      "support": 3,
+      "correct": 3,
+      "accuracy": 1.0
+    },
+    "P": {
+      "support": 3,
+      "correct": 2,
+      "accuracy": 0.6667
+    },
+    "Q": {
+      "support": 3,
+      "correct": 3,
+      "accuracy": 1.0
+    },
+    "R": {
+      "support": 3,
+      "correct": 3,
       "accuracy": 1.0
     },
     "S": {
-      "support": 5,
-      "correct": 5,
+      "support": 3,
+      "correct": 2,
+      "accuracy": 0.6667
+    },
+    "T": {
+      "support": 3,
+      "correct": 0,
+      "accuracy": 0.0
+    },
+    "U": {
+      "support": 3,
+      "correct": 3,
+      "accuracy": 1.0
+    },
+    "V": {
+      "support": 3,
+      "correct": 1,
+      "accuracy": 0.3333
+    },
+    "W": {
+      "support": 3,
+      "correct": 3,
+      "accuracy": 1.0
+    },
+    "X": {
+      "support": 3,
+      "correct": 0,
+      "accuracy": 0.0
+    },
+    "Y": {
+      "support": 3,
+      "correct": 3,
       "accuracy": 1.0
     }
   },
   "confusions": [
     {
+      "truth": "D",
+      "predicted_as": "X",
+      "count": 3
+    },
+    {
+      "truth": "G",
+      "predicted_as": "C",
+      "count": 3
+    },
+    {
+      "truth": "M",
+      "predicted_as": "S",
+      "count": 3
+    },
+    {
       "truth": "N",
       "predicted_as": "S",
-      "count": 5
+      "count": 3
+    },
+    {
+      "truth": "T",
+      "predicted_as": "F",
+      "count": 3
+    },
+    {
+      "truth": "X",
+      "predicted_as": "T",
+      "count": 3
+    },
+    {
+      "truth": "H",
+      "predicted_as": "C",
+      "count": 2
+    },
+    {
+      "truth": "V",
+      "predicted_as": "U",
+      "count": 2
+    },
+    {
+      "truth": "P",
+      "predicted_as": "Q",
+      "count": 1
+    },
+    {
+      "truth": "S",
+      "predicted_as": "A",
+      "count": 1
     }
   ],
   "model": {

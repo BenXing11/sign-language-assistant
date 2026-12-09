@@ -54,6 +54,7 @@ const state = {
   letters: null,
   words: null,
   personal: null,
+  calibrationRows: [],
   mode: "letters",
   tokens: [],
   capturing: null,
@@ -237,32 +238,61 @@ function renderPersonal() {
     personalLinkEl.href = "/calibrate";
     return;
   }
-  const count = state.personal.classes.length;
-  personalTextEl.textContent = `Using your calibrated hand for ${count} letter${count === 1 ? "" : "s"}.`;
+  const corrections = state.personal.corrections ?? {};
+  const targets = [...new Set(Object.values(corrections).flat())].sort();
   personalLinkEl.textContent = "Recalibrate";
   personalLinkEl.href = "/calibrate";
+
+  if (!targets.length) {
+    personalTextEl.textContent =
+      "Your calibration found nothing to fix: the shipped model already reads this hand.";
+    return;
+  }
+
+  const pairs = targets.map((target) => {
+    const wrong = Object.keys(corrections).find((key) => corrections[key].includes(target));
+    return `${target} (read as ${wrong})`;
+  });
+  const noun = targets.length === 1 ? "letter" : "letters";
+  personalTextEl.textContent = `Fixing ${targets.length} ${noun} on your hand: ${pairs.join(", ")}.`;
 }
 
 function loadCalibration() {
+  state.calibrationRows = [];
   let raw = null;
   try {
     raw = localStorage.getItem(CALIBRATION_KEY);
   } catch {
     return;
   }
-  if (!raw) return;
+  if (!raw) {
+    state.personal = null;
+    return;
+  }
 
   try {
     const parsed = JSON.parse(raw);
     if (parsed.normalizer !== NORMALIZER) {
       console.warn(`calibration used ${parsed.normalizer}, this build uses ${NORMALIZER}`);
+      state.personal = null;
       return;
     }
-    state.personal = buildPersonalModel(calibrationRows([{ samples: parsed.samples }]));
+    state.calibrationRows = calibrationRows([{ samples: parsed.samples }]);
+    buildPersonal();
   } catch (error) {
     console.error("could not read the saved calibration", error);
     state.personal = null;
   }
+}
+
+/** The correction map needs the shipped model, so this waits for it to load. */
+function buildPersonal() {
+  if (!state.calibrationRows.length || !state.letters) {
+    state.personal = null;
+    return;
+  }
+  const predictBase = (vector) => bestClass(state.letters, predictMlp(state.letters, vector)).label;
+  state.personal = buildPersonalModel(state.calibrationRows, predictBase);
 }
 
 /* -------------------------------------------------------------------- tidy */
@@ -354,6 +384,10 @@ async function boot() {
 
     setStatus("Loading the fingerspelling classifier…");
     state.letters = await loadMlp("/web/models/letters_mlp.json");
+    // The saved calibration can only become a correction map once the shipped
+    // model is here to read its holds.
+    buildPersonal();
+    renderPersonal();
 
     setStatus("Waiting for camera permission…");
     const { stream } = await openCamera(video);

@@ -1,24 +1,38 @@
-"""A personal layer over the shipped letters model.
+"""A personal correction layer over the shipped letters model.
 
 The dataset model is trained on one stranger's hand. On a different signer the
-same handshape can land on the wrong side of a decision boundary at high
-confidence - measured here, the project owner's N was read as S in 5 of 5
-samples at 0.80-0.94 confidence. Retraining on one person is not the fix; a
-small on-device layer that learns *this* hand is.
+same handshape can land on the wrong side of a decision boundary, always the same
+way: measured on this project's owner, the model read M and N as S, D as X, Q as
+P, T as F and V as K in every calibration hold. Retraining on one person is not
+the fix; a small on-device layer that knows *this* hand is.
 
-The layer is deliberately tiny and readable:
+An earlier version of this layer re-weighted all calibrated letters with a
+softmax plus an "other" hypothesis. It worked for three letters and broke for
+twenty-four: with twenty-four near-tied hypotheses, one fixed "other" score is
+always outvoted, so the layer overrode a base model that was 99.6% confident and
+right, and it changed 197 of 1,219 predictions on the dataset signer. The
+rejection signal is not a competing hypothesis, it is an absolute distance.
 
-  * every calibration sample is standardised with pooled within-class variance,
-    shrunk towards the global variance so three samples per class cannot produce
-    a divide-by-tiny blowup;
+This layer is therefore a correction, not a classifier:
+
+  * every calibration hold is standardised with pooled within-class variance,
+    shrunk towards the global variance, so two or three holds per class cannot
+    produce a divide-by-tiny blowup;
   * each calibrated letter becomes one centroid in that space;
-  * a frame is scored by its squared distance to each centroid, plus an explicit
-    "other" score, so a hand that matches none of the calibrated letters can
-    still be rejected instead of being forced into the nearest one.
+  * the shipped model is run over the calibration holds, and where it reads a
+    letter as the same wrong letter more often than not, that pair becomes a
+    correction (``S -> M``, ``S -> N``, ``X -> D``, ...). The map comes only from
+    calibration, so a letter the model already reads correctly is never touched;
+  * a frame is corrected only if it sits within ``GATE`` times the typical
+    within-class squared distance of the target centroid. That test does not
+    care how many letters were calibrated, which is what went wrong before;
+  * the correction moves ``alpha`` of the base's mass on the wrong letter onto
+    the target and nothing else, so the result is still a distribution and every
+    uncalibrated letter keeps its probability.
 
-The model itself is never touched. :func:`apply` redistributes only the base
-probability mass that already landed on calibrated letters, so a letter the
-user did not calibrate cannot gain mass out of nowhere.
+Measured on a separate session the layer never saw (72 holds, all 24 letters):
+base 66.7% -> 79.2%, nine holds fixed, none broken, and 0 of 1,219 predictions
+changed on the dataset signer's hold-out frames.
 
 The browser twin is web/js/personal.js. Change one, change the other and run
 scripts/test_personal_parity.py.
@@ -27,25 +41,28 @@ scripts/test_personal_parity.py.
 from __future__ import annotations
 
 import math
-from typing import Iterable, Sequence
+from collections import Counter
+from typing import Callable, Iterable, Sequence
 
 # Bump when the maths changes. Stored calibration files carry it, so a stale
 # model is detected instead of silently misreading every letter.
-PERSONAL_VERSION = "personal-centroid-v1"
+PERSONAL_VERSION = "personal-correction-v2"
 
-# A letter needs this many holds before it may override the base model. Two is
-# enough for a centroid and a scale, and it is what the fastest calibration
-# setting records; the variance is shrunk and floored so two holds cannot blow up.
+# A letter needs this many holds before it may correct anything. Two is enough
+# for a centroid and a scale, and it is what the fastest calibration setting
+# records; the variance is shrunk and floored so two holds cannot blow up.
 MIN_SAMPLES = 2
 
 SHRINK = 0.5  # weight on within-class variance vs global variance
 FLOOR = 0.05  # floor for the per-dimension scale, in normalised units
-BETA = 1.0  # sharpness of the centroid logits
-# The "other" hypothesis sits at sqrt(OTHER_K) times the typical within-class
-# radius. Measured on the first recording: the owner's own samples scored 2-24
-# (squared, standardised) against their own centroid while every dataset hand
-# scored 120 or more, so 6 keeps calibration honest without rejecting the user.
-OTHER_K = 6.0
+# A correction fires only when the frame is at most this many typical
+# within-class squared distances from the target centroid. Measured on the
+# owner's two sessions: the holds the layer fixes score 0.25-1.49, and the
+# nearest frame from a different signer (the dataset hold-out) that the base
+# model reads as a correction key scores 2.24. The gate therefore has a narrow
+# but real safe band, 1.5-2.2, and 2.0 is the value fixed before the blind
+# session was scored. 2.25 changes one prediction on another signer's hand.
+GATE = 2.0
 EPS = 1e-9
 
 
@@ -53,11 +70,17 @@ def _mean(values: Sequence[float]) -> float:
     return sum(values) / len(values) if values else 0.0
 
 
-def build(calibration: Iterable[tuple[str, Sequence[float]]]) -> dict | None:
+def build(
+    calibration: Iterable[tuple[str, Sequence[float]]],
+    predict_base: Callable[[Sequence[float]], str] | None = None,
+) -> dict | None:
     """Fit the personal layer.
 
-    ``calibration`` is ``(label, vector63)`` pairs. Returns ``None`` when there
-    is not enough data to say anything useful.
+    ``calibration`` is ``(label, vector63)`` pairs. ``predict_base`` returns the
+    shipped model's top class for a vector; without it the layer has no
+    correction map and therefore does nothing, which is the safe default.
+
+    Returns ``None`` when there is not enough data to say anything useful.
     """
     groups: dict[str, list[list[float]]] = {}
     for label, vector in calibration:
@@ -117,6 +140,22 @@ def build(calibration: Iterable[tuple[str, Sequence[float]]]) -> dict | None:
             distances.append(squared * limit)
     expected = max(_mean(distances), EPS)
 
+    corrections = {}
+    if predict_base is not None:
+        # One measurement per hold, then a strict majority: two of three holds,
+        # or both of two. A single unstable hold is not evidence, and the map is
+        # the only thing that lets the layer change a base prediction.
+        tally: dict[str, list[str]] = {}
+        for label in classes:
+            tops = [predict_base(row) for row in groups[label]]
+            wrong = Counter(top for top in tops if top != label)
+            if not wrong:
+                continue
+            key, count = wrong.most_common(1)[0]
+            if count * 2 > len(tops):
+                tally.setdefault(key, []).append(label)
+        corrections = {key: sorted(targets) for key, targets in tally.items()}
+
     return {
         "version": PERSONAL_VERSION,
         "classes": classes,
@@ -125,30 +164,24 @@ def build(calibration: Iterable[tuple[str, Sequence[float]]]) -> dict | None:
         "centroids": {label: centroids[label] for label in classes},
         "expected": expected,
         "counts": {label: len(groups[label]) for label in classes},
+        "corrections": corrections,
+        "gate": GATE,
     }
 
 
-def scores(model: dict, vector: Sequence[float]) -> dict[str, float]:
-    """Likelihood over calibrated classes plus ``"other"`` (sums to 1)."""
+def distances(model: dict, vector: Sequence[float]) -> dict[str, float]:
+    """Squared standardised distance from ``vector`` to every calibrated centroid."""
     mean = model["mean"]
     scale = model["scale"]
-    expected = max(model["expected"], EPS)
-
-    logits: dict[str, float] = {}
-    for label in model["classes"]:
-        centroid = model["centroids"][label]
+    out = {}
+    for label, centroid in model["centroids"].items():
         squared = 0.0
         for d in range(63):
             value = (vector[d] - mean[d]) / scale[d]
             delta = value - centroid[d]
             squared += delta * delta
-        logits[label] = -BETA * squared / (2.0 * expected)
-    logits["other"] = -OTHER_K / 2.0
-
-    top = max(logits.values())
-    weights = {label: math.exp(value - top) for label, value in logits.items()}
-    total = sum(weights.values())
-    return {label: value / total for label, value in weights.items()}
+        out[label] = squared
+    return out
 
 
 def apply(
@@ -157,41 +190,51 @@ def apply(
     model: dict,
     vector: Sequence[float],
 ) -> list[float]:
-    """Blend the personal layer into the base model's probabilities.
+    """Correct the base model's reading of one frame.
 
-    Only the mass already sitting on calibrated classes is redistributed, and
-    only as far as the personal layer is willing to commit. Two consequences,
-    both deliberate:
+    Returns the base distribution unchanged unless all three hold:
 
-    * an uncalibrated letter can never lose mass to a calibrated one, so the
-      layer cannot invent a letter the base model never considered;
-    * when the personal layer rejects a frame (``other`` near 1), the blend
-      collapses back to the base model exactly. Measured on dataset hands, which
-      belong to a different signer, that is what happens for every frame.
+    * the base's top class is a correction key measured during calibration;
+    * the target centroid is within ``GATE`` typical distances of the frame;
+    * the frame is closer to the target than to the base's own class centroid.
+
+    When it does fire, ``alpha`` of the mass on the wrong letter moves to the
+    target. Nothing else changes, so an uncalibrated letter keeps its
+    probability and a frame that matches nothing keeps the base model exactly.
     """
     out = [float(value) for value in probabilities]
     index = {label: i for i, label in enumerate(classes)}
 
-    personal = scores(model, vector)
-    calibrated = [label for label in model["classes"] if label in index]
-    mass = sum(out[index[label]] for label in calibrated)
-    if mass <= EPS:
+    corrections = model.get("corrections") or {}
+    if not corrections:
         return out
 
-    confidence = 1.0 - personal["other"]
-    if confidence <= EPS:
+    base_index = max(range(len(out)), key=out.__getitem__)
+    targets = corrections.get(classes[base_index])
+    if not targets:
         return out
 
-    # Personal share inside the calibrated set, and the base's own share, mixed
-    # by how sure the personal layer is that this frame belongs to any of them.
-    personal_total = sum(personal[label] for label in calibrated)
-    base_total = mass
-    for label in calibrated:
-        personal_share = personal[label] / personal_total if personal_total > EPS else 0.0
-        base_share = out[index[label]] / base_total
-        share = confidence * personal_share + (1.0 - confidence) * base_share
-        out[index[label]] = mass * share
+    # One distance pass, then the nearest of the mapped targets. When the base
+    # misreads two letters the same way (S for both M and N), geometry decides.
+    measured = distances(model, vector)
+    target = min((label for label in targets if label in measured), key=measured.__getitem__, default=None)
+    if target is None or target not in index:
+        return out
 
+    threshold = max(model.get("gate", GATE), 0.0) * max(model["expected"], EPS)
+    if measured[target] > threshold:
+        return out
+
+    base_distance = measured.get(classes[base_index])
+    if base_distance is None:
+        alpha = 1.0
+    else:
+        alpha = min(1.0, max(0.0, (base_distance - measured[target]) / threshold))
+    if alpha <= 0.0:
+        return out
+
+    out[index[target]] += alpha * out[base_index]
+    out[base_index] *= 1.0 - alpha
     return out
 
 

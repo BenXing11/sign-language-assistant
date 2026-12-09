@@ -293,10 +293,10 @@ function personalCard(report) {
       el(
         "p",
         { class: "body" },
-        "Calibration teaches the classifier this signer's own hand. To know whether it works, " +
-          "record one session on the Calibrate page, keep a second session apart as the test set, " +
-          "then run scripts/evaluate_personal.py. The result appears here next to the two " +
-          "numbers above, never merged with them.",
+        "Calibration finds the letters this classifier reads wrong on this signer's hand and " +
+          "corrects only those. To know whether it works, record one session on the Calibrate page, " +
+          "keep a second session apart as the test set, then run scripts/evaluate_personal.py. The " +
+          "result appears here next to the two numbers above, never merged with them.",
       ),
     );
   }
@@ -336,7 +336,62 @@ function personalCard(report) {
     }),
   );
 
+  const corrections = report.corrections ?? {};
+  const fallback = report.fallback ?? null;
   const confusions = (report.confusions ?? []).slice(0, 6);
+  const sweep = report.gate_sweep ?? [];
+  const correctionEntries = Object.entries(corrections);
+
+  const correctionList = correctionEntries.length
+    ? el(
+        "ul",
+        { class: "confusions" },
+        ...correctionEntries.map(([wrong, targets]) =>
+          el(
+            "li",
+            {},
+            el("b", {}, targets.join(" and ")),
+            ` read as `,
+            el("b", {}, wrong),
+            el("span", { class: "confusions__count" }, "corrected"),
+          ),
+        ),
+      )
+    : el(
+        "p",
+        { class: "body" },
+        "The shipped model already reads every calibrated letter correctly on this hand, so the " +
+          "layer has nothing to change.",
+      );
+
+  const fallbackRow = fallback
+    ? el(
+        "div",
+        {},
+        el("h2", { class: "sub-title" }, "A different signer, with this layer on"),
+        el(
+          "dl",
+          { class: "stats stats--four" },
+          stat("Hold-out frames", figure(fallback.frames)),
+          stat("Before", percent(fallback.base)),
+          stat("After", percent(fallback.personal)),
+          stat("Predictions changed", figure(fallback.changed)),
+        ),
+        fallback.changed
+          ? el(
+              "p",
+              { class: "warning" },
+              "This layer changed another signer's hands. A personal layer must never do that.",
+            )
+          : el(
+              "p",
+              { class: "caveat" },
+              "The layer is fitted on one person's hand. It leaves the dataset signer's hold-out " +
+                "frames exactly as the shipped model read them, which is the test that it cannot " +
+                "manufacture a correction out of nothing.",
+            ),
+      )
+    : null;
 
   return widen(
     card(
@@ -358,7 +413,7 @@ function personalCard(report) {
         stat("Holds learned from", figure(calibration.holds)),
         stat("Letters calibrated", figure((calibration.letters ?? []).length)),
         stat("Holds tested", figure(test.holds)),
-        stat("Predictions changed", figure(accuracy.changed_predictions)),
+        stat("Fixed / broken", `${figure(accuracy.fixed)} / ${figure(accuracy.broken)}`),
       ),
       accuracy.leaky
         ? el(
@@ -369,6 +424,8 @@ function personalCard(report) {
           )
         : null,
       el("p", { class: "caveat" }, report.caveat ?? ""),
+      el("h2", { class: "sub-title" }, "What calibration corrects"),
+      correctionList,
       el("h2", { class: "sub-title" }, "Per letter, before and after"),
       rows,
       confusions.length ? el("h2", { class: "sub-title" }, "What it still gets wrong") : null,
@@ -388,11 +445,45 @@ function personalCard(report) {
             ),
           )
         : null,
+      sweep.length > 1 ? el("h2", { class: "sub-title" }, "Is the gate a knife-edge?") : null,
+      sweep.length > 1
+        ? el(
+            "p",
+            { class: "body" },
+            "The same fitted layer, scored at nearby gate values, on this hand and on the " +
+              "dataset signer. A tuned constant would collapse either side of the shipped value, " +
+              "or start rewriting the other signer close to it.",
+          )
+        : null,
+      sweep.length > 1
+        ? el(
+            "ul",
+            { class: "confusions" },
+            ...sweep.map((item) =>
+              el(
+                "li",
+                {},
+                el("b", {}, `${Number(item.gate).toFixed(2)}×`),
+                ` ${percent(item.personal)}`,
+                el(
+                  "span",
+                  { class: "confusions__count" },
+                  `${figure(item.fixed)} fixed · ${figure(item.broken)} broken · ` +
+                    `${item.other_signer_changed == null ? "—" : figure(item.other_signer_changed)} ` +
+                    `other signer` +
+                    (Number(item.gate) === Number(report.layer?.gate) ? " · shipped" : ""),
+                ),
+              ),
+            ),
+          )
+        : null,
+      fallbackRow,
       el(
         "p",
         { class: "footnote" },
         `measured ${report.measured_at ?? "unknown"} · calibration ${(calibration.files ?? []).length} file(s) · ` +
-          `test ${(test.files ?? []).length} file(s) · layer ${report.layer?.version ?? "?"}`,
+          `test ${(test.files ?? []).length} file(s) · layer ${report.layer?.version ?? "?"} · ` +
+          `fit gate ${report.layer?.gate ?? "?"}`,
       ),
     ),
   );

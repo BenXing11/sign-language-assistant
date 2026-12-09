@@ -34,9 +34,12 @@ SCHEMA = "slr-samples/1"
 NODE_SCRIPT = """
 import { readFileSync } from "node:fs";
 const { buildPersonalModel, applyPersonal, calibrationRows } = await import(process.argv[3]);
+const { predictMlp, bestClass } = await import(process.argv[4]);
 const payload = JSON.parse(readFileSync(process.argv[2], "utf8"));
+const mlp = JSON.parse(readFileSync(payload.modelPath, "utf8"));
+const predict = (vector) => bestClass(mlp, predictMlp(mlp, vector)).label;
 const rows = calibrationRows(payload.payloads);
-const model = buildPersonalModel(rows);
+const model = buildPersonalModel(rows, predict);
 const out = rows.map((row, i) => ({
   label: row.label,
   vector: row.vector,
@@ -84,13 +87,21 @@ def main() -> int:
         payloads = [synthetic_payload()]
 
     rows = personal.read_samples(payloads)
-    python_model = personal.build([(row["label"], row["vector"]) for row in rows])
+    letters = load_model()
+    classes = letters["classes"]
+
+    def predict_base(vector):
+        logits = forward(letters, vector)
+        return classes[max(range(len(logits)), key=logits.__getitem__)]
+
+    python_model = personal.build(
+        [(row["label"], row["vector"]) for row in rows],
+        predict_base=predict_base,
+    )
     if python_model is None:
         print("not enough labelled samples to fit a personal layer")
         return 1
 
-    letters = load_model()
-    classes = letters["classes"]
     base = [forward(letters, row["vector"]) for row in rows]
 
     with tempfile.NamedTemporaryFile("w", suffix=".mjs", delete=False, encoding="utf-8") as handle:
@@ -98,11 +109,20 @@ def main() -> int:
         script_path = handle.name
 
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as handle:
-        json.dump({"payloads": payloads, "classes": classes, "base": base}, handle)
+        json.dump({
+            "payloads": payloads,
+            "classes": classes,
+            "base": base,
+            "modelPath": str(ROOT / "web" / "models" / "letters_mlp.json"),
+        }, handle)
         payload_path = handle.name
 
     result = subprocess.run(
-        ["node", script_path, payload_path, (ROOT / "web" / "js" / "personal.js").as_uri()],
+        [
+            "node", script_path, payload_path,
+            (ROOT / "web" / "js" / "personal.js").as_uri(),
+            (ROOT / "web" / "js" / "mlp.js").as_uri(),
+        ],
         cwd=ROOT, capture_output=True, text=True, timeout=180,
     )
     Path(script_path).unlink(missing_ok=True)
@@ -118,6 +138,12 @@ def main() -> int:
     problems = []
     if js_model["classes"] != python_model["classes"]:
         problems.append(f"classes differ: {js_model['classes']} vs {python_model['classes']}")
+    if js_model["corrections"] != python_model["corrections"]:
+        problems.append(
+            f"corrections differ: {js_model['corrections']} vs {python_model['corrections']}"
+        )
+    if js_model["gate"] != python_model["gate"]:
+        problems.append(f"gate differs: {js_model['gate']} vs {python_model['gate']}")
 
     worst_rows = max(
         (abs(a - b) for js, py in zip(got["rows"], rows) for a, b in zip(js["vector"], py["vector"])),
@@ -147,6 +173,7 @@ def main() -> int:
     print(f"source            : {source}")
     print(f"holds (rows)      : {len(rows)}")
     print(f"classes           : {', '.join(python_model['classes'])}")
+    print(f"corrections       : {python_model['corrections']}")
     print(f"row difference    : {worst_rows:.3e}")
     print(f"model difference  : {worst_model:.3e}")
     print(f"probability diff  : {worst_probs:.3e}")

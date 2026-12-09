@@ -1,0 +1,457 @@
+{
+  "measured_at": "2026-12-09T10:34:40+00:00",
+  "source": "recordings exported from /calibrate and /record by the project owner",
+  "calibration": {
+    "files": [
+      "24-letters.json"
+    ],
+    "holds": 72,
+    "letters": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G",
+      "H",
+      "I",
+      "K",
+      "L",
+      "M",
+      "N",
+      "O",
+      "P",
+      "Q",
+      "R",
+      "S",
+      "T",
+      "U",
+      "V",
+      "W",
+      "X",
+      "Y"
+    ],
+    "holds_per_letter": {
+      "A": 3,
+      "B": 3,
+      "C": 3,
+      "D": 3,
+      "E": 3,
+      "F": 3,
+      "G": 3,
+      "H": 3,
+      "I": 3,
+      "K": 3,
+      "L": 3,
+      "M": 3,
+      "N": 3,
+      "O": 3,
+      "P": 3,
+      "Q": 3,
+      "R": 3,
+      "S": 3,
+      "T": 3,
+      "U": 3,
+      "V": 3,
+      "W": 3,
+      "X": 3,
+      "Y": 3
+    }
+  },
+  "test": {
+    "files": [
+      "24 letters resigned.json"
+    ],
+    "holds": 72,
+    "calibrated_holds": 72
+  },
+  "corrections": {
+    "X": [
+      "D"
+    ],
+    "S": [
+      "M",
+      "N"
+    ],
+    "P": [
+      "Q"
+    ],
+    "F": [
+      "T"
+    ],
+    "K": [
+      "V"
+    ]
+  },
+  "accuracy": {
+    "base": 0.6667,
+    "personal": 0.7917,
+    "changed_predictions": 9,
+    "fixed": 9,
+    "broken": 0,
+    "leaky": false
+  },
+  "fallback": {
+    "signer": "the ASL Alphabet dataset signer, not the calibration signer",
+    "frames": 1219,
+    "base": 0.9746,
+    "personal": 0.9746,
+    "changed": 0
+  },
+  "gate_sweep": [
+    {
+      "gate": 1.0,
+      "base_correct": 48,
+      "personal_correct": 53,
+      "changed": 5,
+      "fixed": 5,
+      "broken": 0,
+      "base": 0.6667,
+      "personal": 0.7361,
+      "other_signer_changed": 0
+    },
+    {
+      "gate": 1.25,
+      "base_correct": 48,
+      "personal_correct": 54,
+      "changed": 6,
+      "fixed": 6,
+      "broken": 0,
+      "base": 0.6667,
+      "personal": 0.75,
+      "other_signer_changed": 0
+    },
+    {
+      "gate": 1.5,
+      "base_correct": 48,
+      "personal_correct": 57,
+      "changed": 9,
+      "fixed": 9,
+      "broken": 0,
+      "base": 0.6667,
+      "personal": 0.7917,
+      "other_signer_changed": 0
+    },
+    {
+      "gate": 1.75,
+      "base_correct": 48,
+      "personal_correct": 57,
+      "changed": 9,
+      "fixed": 9,
+      "broken": 0,
+      "base": 0.6667,
+      "personal": 0.7917,
+      "other_signer_changed": 0
+    },
+    {
+      "gate": 2.0,
+      "base_correct": 48,
+      "personal_correct": 57,
+      "changed": 9,
+      "fixed": 9,
+      "broken": 0,
+      "base": 0.6667,
+      "personal": 0.7917,
+      "other_signer_changed": 0
+    },
+    {
+      "gate": 2.25,
+      "base_correct": 48,
+      "personal_correct": 57,
+      "changed": 9,
+      "fixed": 9,
+      "broken": 0,
+      "base": 0.6667,
+      "personal": 0.7917,
+      "other_signer_changed": 1
+    },
+    {
+      "gate": 2.3,
+      "base_correct": 48,
+      "personal_correct": 57,
+      "changed": 9,
+      "fixed": 9,
+      "broken": 0,
+      "base": 0.6667,
+      "personal": 0.7917,
+      "other_signer_changed": 1
+    },
+    {
+      "gate": 2.5,
+      "base_correct": 48,
+      "personal_correct": 57,
+      "changed": 9,
+      "fixed": 9,
+      "broken": 0,
+      "base": 0.6667,
+      "personal": 0.7917,
+      "other_signer_changed": 5
+    },
+    {
+      "gate": 3.0,
+      "base_correct": 48,
+      "personal_correct": 57,
+      "changed": 9,
+      "fixed": 9,
+      "broken": 0,
+      "base": 0.6667,
+      "personal": 0.7917,
+      "other_signer_changed": 7
+    },
+    {
+      "gate": 4.0,
+      "base_correct": 48,
+      "personal_correct": 57,
+      "changed": 9,
+      "fixed": 9,
+      "broken": 0,
+      "base": 0.6667,
+      "personal": 0.7917,
+      "other_signer_changed": 9
+    }
+  ],
+  "per_class": {
+    "A": {
+      "support": 3,
+      "base_correct": 3,
+      "personal_correct": 3,
+      "calibrated": true,
+      "base_accuracy": 1.0,
+      "personal_accuracy": 1.0
+    },
+    "B": {
+      "support": 3,
+      "base_correct": 3,
+      "personal_correct": 3,
+      "calibrated": true,
+      "base_accuracy": 1.0,
+      "personal_accuracy": 1.0
+    },
+    "C": {
+      "support": 3,
+      "base_correct": 3,
+      "personal_correct": 3,
+      "calibrated": true,
+      "base_accuracy": 1.0,
+      "personal_accuracy": 1.0
+    },
+    "D": {
+      "support": 3,
+      "base_correct": 0,
+      "personal_correct": 3,
+      "calibrated": true,
+      "base_accuracy": 0.0,
+      "personal_accuracy": 1.0
+    },
+    "E": {
+      "support": 3,
+      "base_correct": 3,
+      "personal_correct": 3,
+      "calibrated": true,
+      "base_accuracy": 1.0,
+      "personal_accuracy": 1.0
+    },
+    "F": {
+      "support": 3,
+      "base_correct": 3,
+      "personal_correct": 3,
+      "calibrated": true,
+      "base_accuracy": 1.0,
+      "personal_accuracy": 1.0
+    },
+    "G": {
+      "support": 3,
+      "base_correct": 0,
+      "personal_correct": 0,
+      "calibrated": true,
+      "base_accuracy": 0.0,
+      "personal_accuracy": 0.0
+    },
+    "H": {
+      "support": 3,
+      "base_correct": 1,
+      "personal_correct": 1,
+      "calibrated": true,
+      "base_accuracy": 0.3333,
+      "personal_accuracy": 0.3333
+    },
+    "I": {
+      "support": 3,
+      "base_correct": 3,
+      "personal_correct": 3,
+      "calibrated": true,
+      "base_accuracy": 1.0,
+      "personal_accuracy": 1.0
+    },
+    "K": {
+      "support": 3,
+      "base_correct": 3,
+      "personal_correct": 3,
+      "calibrated": true,
+      "base_accuracy": 1.0,
+      "personal_accuracy": 1.0
+    },
+    "L": {
+      "support": 3,
+      "base_correct": 3,
+      "personal_correct": 3,
+      "calibrated": true,
+      "base_accuracy": 1.0,
+      "personal_accuracy": 1.0
+    },
+    "M": {
+      "support": 3,
+      "base_correct": 0,
+      "personal_correct": 3,
+      "calibrated": true,
+      "base_accuracy": 0.0,
+      "personal_accuracy": 1.0
+    },
+    "N": {
+      "support": 3,
+      "base_correct": 0,
+      "personal_correct": 3,
+      "calibrated": true,
+      "base_accuracy": 0.0,
+      "personal_accuracy": 1.0
+    },
+    "O": {
+      "support": 3,
+      "base_correct": 3,
+      "personal_correct": 3,
+      "calibrated": true,
+      "base_accuracy": 1.0,
+      "personal_accuracy": 1.0
+    },
+    "P": {
+      "support": 3,
+      "base_correct": 2,
+      "personal_correct": 2,
+      "calibrated": true,
+      "base_accuracy": 0.6667,
+      "personal_accuracy": 0.6667
+    },
+    "Q": {
+      "support": 3,
+      "base_correct": 3,
+      "personal_correct": 3,
+      "calibrated": true,
+      "base_accuracy": 1.0,
+      "personal_accuracy": 1.0
+    },
+    "R": {
+      "support": 3,
+      "base_correct": 3,
+      "personal_correct": 3,
+      "calibrated": true,
+      "base_accuracy": 1.0,
+      "personal_accuracy": 1.0
+    },
+    "S": {
+      "support": 3,
+      "base_correct": 2,
+      "personal_correct": 2,
+      "calibrated": true,
+      "base_accuracy": 0.6667,
+      "personal_accuracy": 0.6667
+    },
+    "T": {
+      "support": 3,
+      "base_correct": 0,
+      "personal_correct": 0,
+      "calibrated": true,
+      "base_accuracy": 0.0,
+      "personal_accuracy": 0.0
+    },
+    "U": {
+      "support": 3,
+      "base_correct": 3,
+      "personal_correct": 3,
+      "calibrated": true,
+      "base_accuracy": 1.0,
+      "personal_accuracy": 1.0
+    },
+    "V": {
+      "support": 3,
+      "base_correct": 1,
+      "personal_correct": 1,
+      "calibrated": true,
+      "base_accuracy": 0.3333,
+      "personal_accuracy": 0.3333
+    },
+    "W": {
+      "support": 3,
+      "base_correct": 3,
+      "personal_correct": 3,
+      "calibrated": true,
+      "base_accuracy": 1.0,
+      "personal_accuracy": 1.0
+    },
+    "X": {
+      "support": 3,
+      "base_correct": 0,
+      "personal_correct": 0,
+      "calibrated": true,
+      "base_accuracy": 0.0,
+      "personal_accuracy": 0.0
+    },
+    "Y": {
+      "support": 3,
+      "base_correct": 3,
+      "personal_correct": 3,
+      "calibrated": true,
+      "base_accuracy": 1.0,
+      "personal_accuracy": 1.0
+    }
+  },
+  "confusions": [
+    {
+      "truth": "G",
+      "predicted_as": "C",
+      "count": 3
+    },
+    {
+      "truth": "H",
+      "predicted_as": "C",
+      "count": 2
+    },
+    {
+      "truth": "P",
+      "predicted_as": "Q",
+      "count": 1
+    },
+    {
+      "truth": "S",
+      "predicted_as": "A",
+      "count": 1
+    },
+    {
+      "truth": "T",
+      "predicted_as": "F",
+      "count": 3
+    },
+    {
+      "truth": "V",
+      "predicted_as": "U",
+      "count": 2
+    },
+    {
+      "truth": "X",
+      "predicted_as": "T",
+      "count": 3
+    }
+  ],
+  "layer": {
+    "version": "personal-correction-v2",
+    "expected_distance": 7.603,
+    "gate": 2.0
+  },
+  "model": {
+    "name": "letters-mlp",
+    "version": 1,
+    "dataset_test_accuracy": 0.9746
+  },
+  "normalizer": "wrist-scale-v1",
+  "caveat": "One signer, one camera, two takes 16 minutes apart on one day. The correction rule and its gate were fixed before the second take was scored, but the owner had already seen which letters the model misread, so expectation bias cannot be ruled out. Calibration fixes only the confusions it saw on this hand, so a wrong base reading that did not appear in the calibration session is left alone: 66.7% became 79.2%, not 100%. A layer scored on the session it learned from would overstate itself, which is why the two folders are kept apart."
+}

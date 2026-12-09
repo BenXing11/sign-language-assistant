@@ -36,11 +36,13 @@ whether the app reads their hand the same way a Deaf person would.
   Evaluation), so everything is fingerspelled. J and Z are struck through and
   labelled unsupported rather than silently dropped.
 - **`/calibrate` — make it your hand.** Click a letter, hold it three times, and
-  the app fits a small personal layer in the browser for that handshape. It stops
-  after each letter, so you set the pace and only the letter you pick changes.
-  A bad hold is removed with **Delete last hold**; clicking a finished letter
-  offers to replace it. Nothing is uploaded; the calibration lives in
-  `localStorage` and can be exported as JSON.
+  the app runs the shipped classifier over those holds and shows what it reads
+  them as: *"the shipped model reads your N as S — calibration will fix that."*
+  Only a letter the model gets wrong the same way in most holds becomes a
+  correction, so a letter it already reads is never touched. It stops after each
+  letter, so you set the pace. A bad hold is removed with **Delete last hold**;
+  clicking a finished letter offers to replace it. Nothing is uploaded; the
+  calibration lives in `localStorage` and can be exported as JSON.
 - **`/record` — collect data.** Batch-record labelled letter frames or 1.2 s
   word-sign sequences, keep them in `localStorage`, export JSON or CSV.
 - **`/eval` — show the receipts.** Real measured numbers, a per-letter table, a
@@ -69,14 +71,19 @@ Four pieces, each doing one job.
    `web/models/letters_mlp.json` (388 kB) and run by a short forward pass in
    `web/js/mlp.js`. `web/js/gate.js` owns when a prediction becomes a letter;
    `scripts/test_gate.mjs` covers the ways a fingerspelling app normally breaks.
-4. **A personal layer, on device.** The dataset model learned one stranger's
-   hand, and on this project's owner it read N as S in five of five samples at
-   0.80–0.94 confidence. `/calibrate` records a few holds per letter, turns each
-   letter into one centroid in a shrunk, standardised landmark space, and mixes
-   that back into the classifier's own probabilities. It only redistributes mass
-   the base model already placed on a calibrated letter, and it rejects a frame
-   that matches none of them, so a hand it does not recognise falls back to the
-   shipped model exactly. `web/js/personal.js`, twin `scripts/personal.py`.
+4. **A personal correction layer, on device.** The dataset model learned one
+   stranger's hand, and on this project's owner it was confidently wrong about
+   six letters: M and N read as S, D as X, Q as P, T as F and V as K, every
+   hold. Retraining on one person would be the wrong fix; a small correction is
+   enough. `/calibrate` records a few holds per letter and standardises them in a
+   shrunk, per-dimension landmark space. Each calibrated letter becomes one
+   centroid, and the shipped classifier's reading of those same holds decides the
+   map: `S → M`, `S → N`, `X → D`, and so on. A frame is corrected only if it sits
+   within a fixed multiple of the typical within-class distance of the target
+   centroid, an absolute test that does not care how many letters were
+   calibrated. A frame that fails it, or whose base reading is not in the map,
+   keeps the shipped distribution exactly. `web/js/personal.js`, twin
+   `scripts/personal.py`.
 5. **Groq, server-side.** The raw letter stream goes to `openai/gpt-oss-20b`,
    which adds spaces and punctuation and only fixes a letter when the intended
    word is obvious. The cleaned sentence is shown *under* the raw one, so a bad
@@ -110,31 +117,61 @@ Every number below comes from a real run; the reports are in `eval/` and on
 
 ### Webcam — the project owner's own recordings
 
-- **15 holds of N, A and S**, recorded in one session from the laptop camera:
-  the shipped model scores **66.7%**, with **N wrong in 5 of 5** — read as S at
-  0.80–0.94 confidence. Mean confidence on the wrong answers is 0.96, so the
-  failure is confident, not noisy.
-- 21 letters are not recorded yet, so this is a diagnostic of the worst letter,
-  not a benchmark. `/eval` prints the missing list next to the number.
-- To extend it: record at `/record`, export JSON, save it in `data/webcam/`, then
-  `python scripts/evaluate_webcam.py`. It writes `eval/webcam_report.json` and
-  the evaluation page shows it in its own card, separate from the dataset number.
-  These recordings are never used for training.
+- **72 holds covering all 24 letters** (three takes each), recorded from the
+  laptop camera in one session and scored by `scripts/evaluate_webcam.py`. The
+  shipped model gets **66.7% (48/72)**, mean confidence 0.868.
+- The errors are systematic, not noise: D read as X ×3, G as C ×3, M as S ×3,
+  N as S ×3, T as F ×3, X as T ×3, H as C ×2, V as U ×2, P as Q, S as A. Six of
+  the 24 letters never come out right.
+- An earlier 15-hold session on just N, A and S scored the same 66.7%, with N
+  wrong in 5 of 5 at 0.80–0.94 confidence, so the failure is confident rather
+  than hesitant.
+- These recordings are never used for training, and this is the honest number:
+  one signer, one camera, one room, one day. `/eval` shows it in its own card,
+  separate from the dataset number. To extend it, record at `/record`, export
+  JSON, save it in `data/webcam/`, then `python scripts/evaluate_webcam.py`.
 
 ### Personal calibration
 
-- The layer is fitted on one session and **must be scored on a different
-  session**. On the 15 holds above, fitting and scoring on the same session gives
-  base 10/15 → personal 15/15, which is memorisation, not a result; the report
-  flags that case as leaky and `/eval` refuses to present it as an improvement.
-- The safety measurement is the interesting one: fitted on those 15 holds, the
-  layer changes **0 of 1,219 predictions** on the Kaggle hold-out, a different
-  signer's hand. Every frame is rejected as "none of the calibrated letters", so
-  the personal layer cannot damage the general model for anyone else.
-- Honest numbers need three sessions: one to diagnose (`data/webcam/`), one to
-  calibrate (`data/calibration/`), one to test (a second file in
-  `data/webcam/`). `python scripts/evaluate_personal.py` reports base and
-  personalised accuracy side by side and keeps the two folders apart.
+- The layer is fitted on a **separate session** and scored on the 72-hold one
+  above. Both sessions cover the alphabet, were recorded 16 minutes apart, and
+  share **zero** holds.
+- Result: **base 66.7% (48/72) → 79.2% (57/72)**. Nine holds changed, all nine
+  from wrong to right, and **none** from right to wrong: D (3, read as X), M (3,
+  read as S) and N (3, read as S). The other 21 letters were untouched.
+- The correction map learned from the calibration session was `X→D`, `S→{M,N}`,
+  `P→Q`, `F→T`, `K→V`.
+- This is the second design. The first re-weighted all calibrated letters and
+  gave a fixed score to an "other" class. It worked for three letters and broke
+  for twenty-four: one fixed score is always outvoted by twenty-four near-tied
+  letters, so it overrode a base model that was 99.6% confident and right, and
+  changed 197 of 1,219 predictions on the dataset signer. The rejection signal
+  had to be an absolute distance, not a competing hypothesis, so the layer was
+  rewritten as a correction with a gate. The old version is not on `/eval`; the
+  numbers above are the only ones this build claims.
+- The gate was fixed at 2.0 before the test session was scored, and the test
+  result is flat across a wide stretch: 1.5, 1.75, 2.0, 2.25, 2.5, 3.0 and 4.0 all
+  give 57/72 with nothing broken; only 1.0 and 1.25 lose fixes.
+- What does move is the other signer. The first dataset hold-out frame is
+  rewritten at a gate of 2.25, so the safe band for this calibration is about
+  1.5–2.2, and 2.0 sits at its top rather than in the middle. `/eval` prints the
+  sweep with an other-signer column so this is visible, not buried.
+- It is not a complete fix. 15 holds stay wrong because 12 are confusions the
+  calibration session never saw (this hand was read G→C, H→C, V→U and X→T in the
+  test take but not in the calibration take), and 3 are T holds that sit at
+  1.68–2.01× the allowed distance. Reaching them needs a gate near 4, where nine
+  of the other signer's 254 mapped frames are rewritten. That is the trade, and
+  it is not worth it.
+- The safety measurement: fitted on the owner's calibration session, the layer
+  changes **0 of 1,219 predictions** on the Kaggle hold-out, a different signer's
+  hand. Every frame is rejected, so the layer cannot damage the general model for
+  anyone else.
+- Caveats that belong next to the number: one signer, one camera, two takes, same
+  day; the owner had already seen the list of misread letters before recording
+  the test take, so expectation bias cannot be ruled out; and the design was
+  frozen before the test session was scored. `python scripts/evaluate_personal.py`
+  reproduces the report from the two sessions it names, and `/eval` prints both
+  directions — fixed and broken — rather than an average.
 
 ### Word signs — Kaggle ASL Signs
 
@@ -225,7 +262,7 @@ render.yaml     free-tier blueprint kept in sync with the live service
 ```bash
 node scripts/test_gate.mjs              # 9 checks: held shapes, flicker, low confidence, repeats
 python scripts/test_cues.py            # 13 checks: word signs, thank you, J/Z, digits
-python scripts/test_personal.py        # 15 checks: override, rejection, no invented mass
+python scripts/test_personal.py        # 26 checks: map, gate, multi-target, no invented mass
 python scripts/test_personal_parity.py # browser and Python fit the same layer
 python scripts/test_model_parity.py
 python scripts/check_secrets.py
@@ -244,13 +281,16 @@ repository for key-shaped strings and fails if it finds one.
   all; `/talk` says so instead of spelling around them.
 - The letters model was trained on **one signer on a clean background**. The
   landmark representation reduces the gap, but does not remove it. On this
-  project's owner, the shipped model is confidently wrong about N, and the fix is
-  calibration, not a better dataset number.
+  project's owner, the shipped model is confidently wrong about six letters, and
+  the fix is calibration, not a better dataset number.
 - Calibration is **per browser and per origin**. `localStorage` does not travel
   between the laptop and the deployed site, so a calibration recorded on
   `127.0.0.1` has to be exported and loaded again on the Render URL. It is also
   one person's hand: calibrating on one signer does not help another, and the
   layer is deliberately built so that it does no harm to the shipped model.
+- Calibration fixes only the confusions it actually saw. On a second take of the
+  same hand, G→C and X→T appeared that the calibration session never produced, so
+  they stay wrong: **79.2%, not 100%**.
 - Calibration is scored on whole holds, not single frames, and a session used to
   fit the layer can never be the session used to score it.
 - No word-sign model is shipped: the rate-limited download left only four signs

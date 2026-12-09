@@ -16,6 +16,7 @@
 import { createLandmarker, openCamera, startLoop, describeCameraError, LANDMARKER_INFO } from "./hands.js";
 import { NORMALIZER, normalizeLandmarks } from "./normalize.js";
 import { createOverlay } from "./draw.js";
+import { loadMlp, predictMlp, bestClass } from "./mlp.js";
 import { buildPersonalModel, calibrationRows } from "./personal.js";
 
 const $ = (id) => document.getElementById(id);
@@ -57,6 +58,7 @@ const ui = {
 
 const state = {
   config: null,
+  letters: null,
   samples: [],
   latest: null,
   lastHandLabel: "unknown",
@@ -221,20 +223,32 @@ function updateGrid() {
 function renderSummary() {
   const totals = counts();
   const target = holdsPerLetter();
-  const parts = [];
-  for (const letter of letters()) {
-    const count = totals.get(letter) ?? 0;
-    if (count) parts.push(`${letter} ${Math.min(count, target)}/${target}`);
-  }
+  const started = letters().filter((letter) => (totals.get(letter) ?? 0) > 0).length;
+  const done = letters().filter((letter) => (totals.get(letter) ?? 0) >= target).length;
 
-  if (!parts.length) {
+  if (!started) {
     setProgress("Nothing recorded yet");
     return;
   }
 
+  // What the shipped model does with this hand so far. The map only contains
+  // letters it reads wrong in most holds, so this is the same rule the live page
+  // applies, printed while the user is still recording.
+  const layer = buildLayer();
+  let note = "";
+  if (layer && state.letters) {
+    const pairs = [];
+    for (const [wrong, targets] of Object.entries(layer.corrections)) {
+      for (const letter of targets) pairs.push(`${letter} (from ${wrong})`);
+    }
+    note = pairs.length
+      ? ` · fixing ${pairs.join(", ")}`
+      : " · the shipped model already reads this hand";
+  }
+
   setProgress(
-    `${state.samples.length} holds · ${parts.length} of ${letters().length} letters · ${parts.join(" · ")}`,
-    parts.length / letters().length,
+    `${state.samples.length} holds · ${done} of ${letters().length} letters done${note}`,
+    started / letters().length,
   );
 }
 
@@ -413,11 +427,31 @@ async function runLetter(label) {
     return;
   }
 
-  const covered = buildLayer()?.classes.length ?? 0;
+  const reading = shippedReads(label);
+  if (!state.letters) {
+    setStatus(
+      `${label} is done with ${total} holds. The classifier did not load, so I cannot check ` +
+        "how the shipped model reads it.",
+    );
+    return;
+  }
+  if (reading && reading.label === label) {
+    setStatus(
+      `${label} is done with ${total} holds. The shipped model already reads your ${label} ` +
+        "correctly, so there is nothing to correct. Click the next letter.",
+    );
+    return;
+  }
+  if (reading && reading.count * 2 > reading.holds) {
+    setStatus(
+      `${label} is done with ${total} holds. The shipped model reads your ${label} as ` +
+        `${reading.label} — calibration will fix that. Click the next letter.`,
+    );
+    return;
+  }
   setStatus(
-    covered >= 2
-      ? `${label} is done with ${total} holds. Click the next letter. The live page now uses your hand for ${covered} letters.`
-      : `${label} is done with ${total} holds. Two letters with two or more holds each are needed before the live page can use them.`,
+    `${label} is done with ${total} holds. The shipped model's readings of it are mixed, so ` +
+      "this letter is left alone. Click the next letter.",
   );
 }
 
@@ -438,10 +472,38 @@ function deleteLastHold() {
   );
 }
 
+/** What the shipped model reads this letter's holds as, by majority. */
+function shippedReads(label) {
+  if (!state.letters) return null;
+  const rows = calibrationRows([
+    { samples: state.samples.filter((sample) => sample.label === label) },
+  ]);
+  if (!rows.length) return null;
+
+  const counts = new Map();
+  for (const row of rows) {
+    const top = bestClass(state.letters, predictMlp(state.letters, row.vector)).label;
+    counts.set(top, (counts.get(top) ?? 0) + 1);
+  }
+  let best = null;
+  let count = 0;
+  for (const [candidate, tally] of counts) {
+    if (tally > count) {
+      best = candidate;
+      count = tally;
+    }
+  }
+  return { label: best, count, holds: rows.length };
+}
+
 function buildLayer() {
   if (!state.samples.length) return null;
   try {
-    return buildPersonalModel(calibrationRows([{ samples: state.samples }]));
+    const rows = calibrationRows([{ samples: state.samples }]);
+    const predictBase = state.letters
+      ? (vector) => bestClass(state.letters, predictMlp(state.letters, vector)).label
+      : null;
+    return buildPersonalModel(rows, predictBase);
   } catch (error) {
     console.error(error);
     return null;
@@ -512,9 +574,18 @@ async function importJson(file) {
   renderGrid();
   renderSummary();
   const layer = buildLayer();
+  if (!state.letters) {
+    setStatus(
+      `Loaded ${payload.samples.length} holds. The classifier is not loaded here, so corrections ` +
+        "are off until it is.",
+    );
+    return;
+  }
+  const targets = layer ? new Set(Object.values(layer.corrections).flat()).size : 0;
   setStatus(
     layer
-      ? `Loaded ${payload.samples.length} holds covering ${layer.classes.length} letters.`
+      ? `Loaded ${payload.samples.length} holds covering ${layer.classes.length} letters. ` +
+          `The shipped model misreads ${targets} of them; those are corrected now.`
       : `Loaded ${payload.samples.length} holds, but they do not cover enough letters to help yet.`,
   );
 }
@@ -533,6 +604,15 @@ async function boot() {
   } catch {
     setStatus("Could not read /api/config. Is the backend running?", { error: true });
     return;
+  }
+
+  // The correction map is made by running the shipped model over the holds, so
+  // this page needs the classifier too. It is ~390 KB and the live page fetches
+  // the same file, so the second visit is cheap.
+  try {
+    state.letters = await loadMlp("/web/models/letters_mlp.json");
+  } catch (error) {
+    console.error("could not load the letters classifier", error);
   }
 
   renderGrid();
@@ -568,6 +648,13 @@ async function boot() {
 
     state.ready = true;
     setRunning(false);
+    if (!state.letters) {
+      setStatus(
+        "The classifier did not load, so calibration cannot tell which letters the shipped " +
+          "model misreads. You can still record and download holds.",
+        { error: true },
+      );
+    }
   } catch (error) {
     console.error(error);
     setStatus(describeCameraError(error), { error: true });

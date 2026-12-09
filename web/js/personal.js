@@ -1,44 +1,60 @@
-// A personal layer over the shipped letters model.
+// A personal correction layer over the shipped letters model.
 //
 // The dataset model is trained on one stranger's hand. On a different signer the
-// same handshape can land on the wrong side of a decision boundary at high
-// confidence: measured on the first recording, this project's owner had N read
-// as S in 5 of 5 samples at 0.80-0.94 confidence. Retraining on one person is
-// not the fix. A small on-device layer that learns *this* hand is.
+// same handshape can land on the wrong side of a decision boundary, always the
+// same way: measured on this project's owner, the model read M and N as S, D as
+// X, Q as P, T as F and V as K in every calibration hold. Retraining on one
+// person is not the fix. A small on-device layer that knows *this* hand is.
 //
-// The layer is tiny and readable on purpose:
+// An earlier version re-weighted all calibrated letters with a softmax plus an
+// "other" hypothesis. It worked for three letters and broke for twenty-four:
+// with twenty-four near-tied hypotheses one fixed "other" score is always
+// outvoted, so the layer overrode a base model that was right and confident, and
+// it changed 197 of 1,219 predictions on the dataset signer. The rejection
+// signal is an absolute distance, not a competing hypothesis.
 //
-//   * every calibration sample is standardised with pooled within-class
-//     variance, shrunk towards the global variance so three samples per class
-//     cannot produce a divide-by-tiny blowup;
+// This layer is a correction, not a classifier:
+//
+//   * every calibration hold is standardised with pooled within-class variance,
+//     shrunk towards the global variance, so two or three holds per class cannot
+//     produce a divide-by-tiny blowup;
 //   * each calibrated letter becomes one centroid in that space;
-//   * a frame is scored by squared distance to each centroid, plus an explicit
-//     "other" score, so a hand matching none of the calibrated letters is
-//     rejected instead of being forced into the nearest one.
+//   * the shipped model is run over the calibration holds, and where it reads a
+//     letter as the same wrong letter more often than not, that pair becomes a
+//     correction (S -> M, S -> N, X -> D, ...). The map comes only from
+//     calibration, so a letter the model already reads correctly is never
+//     touched;
+//   * a frame is corrected only if it sits within GATE times the typical
+//     within-class squared distance of the target centroid. That test does not
+//     care how many letters were calibrated, which is what went wrong before;
+//   * the correction moves alpha of the base's mass on the wrong letter onto the
+//     target and nothing else.
 //
-// The base model is never modified. apply() only redistributes the probability
-// mass that already sits on calibrated letters, so an uncalibrated letter can
-// never lose mass to a calibrated one. When the layer rejects a frame the
-// result is exactly the base model's own probabilities.
+// Measured on a separate session the layer never saw (72 holds, all 24 letters):
+// base 66.7% -> 79.2%, nine holds fixed, none broken, and 0 of 1,219 predictions
+// changed on the dataset signer's hold-out frames.
 //
 // The Python twin is scripts/personal.py. Change one, change the other and run
 // scripts/test_personal_parity.py.
 
-export const PERSONAL_VERSION = "personal-centroid-v1";
+export const PERSONAL_VERSION = "personal-correction-v2";
 
-// A letter needs at least this many recorded holds before it may override. Two is
+// A letter needs at least this many recorded holds before it may correct. Two is
 // enough for a centroid and a scale, and it is what the fastest calibration
 // setting records; the variance is shrunk and floored so two holds cannot blow up.
 export const MIN_SAMPLES = 2;
 
+// A correction fires only when the frame is at most this many typical
+// within-class squared distances from the target centroid. Measured on the
+// owner's two sessions: the holds the layer fixes score 0.25-1.49, and the
+// nearest frame from a different signer that the base model reads as a
+// correction key scores 2.24. The safe band is 1.5-2.2; 2.0 is the value fixed
+// before the blind session was scored. 2.25 changes one other-signer prediction.
+export const GATE = 2.0;
+
 const DIM = 63;
 const SHRINK = 0.5; // weight on within-class variance vs global variance
 const FLOOR = 0.05; // floor for the per-dimension scale, in normalised units
-const BETA = 1.0; // sharpness of the centroid logits
-// "other" sits at sqrt(OTHER_K) times the typical within-class radius. Measured:
-// the owner's own samples scored 2-24 against their own centroid, every dataset
-// hand scored 120 or more.
-const OTHER_K = 6.0;
 const EPS = 1e-9;
 
 const mean = (values) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0);
@@ -47,9 +63,10 @@ const mean = (values) => (values.length ? values.reduce((a, b) => a + b, 0) / va
  * Fit the personal layer.
  *
  * @param {Array<{label: string, vector: number[]}>} calibration
+ * @param {(vector: number[]) => string} [predictBase] shipped model's top class
  * @returns {object|null} null when there is not enough data to say anything
  */
-export function buildPersonalModel(calibration) {
+export function buildPersonalModel(calibration, predictBase = null) {
   const groups = new Map();
   for (const row of calibration) {
     const vector = row?.vector;
@@ -122,6 +139,34 @@ export function buildPersonalModel(calibration) {
     }
   }
 
+  // One measurement per hold, then a strict majority: two of three holds, or
+  // both of two. A single unstable hold is not evidence, and this map is the
+  // only thing that lets the layer change a base prediction.
+  const corrections = {};
+  if (typeof predictBase === "function") {
+    for (const label of classes) {
+      const tops = groups.get(label).map((row) => predictBase(row));
+      const counts = new Map();
+      for (const top of tops) {
+        if (top === label) continue;
+        counts.set(top, (counts.get(top) ?? 0) + 1);
+      }
+      let key = null;
+      let count = 0;
+      for (const [candidate, tally] of counts) {
+        if (tally > count) {
+          key = candidate;
+          count = tally;
+        }
+      }
+      if (key !== null && count * 2 > tops.length) {
+        if (!corrections[key]) corrections[key] = [];
+        corrections[key].push(label);
+      }
+    }
+    for (const key of Object.keys(corrections)) corrections[key].sort();
+  }
+
   return {
     version: PERSONAL_VERSION,
     classes,
@@ -130,14 +175,14 @@ export function buildPersonalModel(calibration) {
     centroids: Object.fromEntries(centroids),
     expected: Math.max(mean(distances), EPS),
     counts: Object.fromEntries(classes.map((label) => [label, groups.get(label).length])),
+    corrections,
+    gate: GATE,
   };
 }
 
-/** Likelihood over calibrated classes plus "other"; sums to 1. */
-export function personalScores(model, vector) {
-  const expected = Math.max(model.expected, EPS);
-  const logits = {};
-
+/** Squared standardised distance from a frame to every calibrated centroid. */
+export function personalDistances(model, vector) {
+  const out = {};
   for (const label of model.classes) {
     const centroid = model.centroids[label];
     let squared = 0;
@@ -146,25 +191,13 @@ export function personalScores(model, vector) {
       const delta = value - centroid[d];
       squared += delta * delta;
     }
-    logits[label] = (-BETA * squared) / (2 * expected);
+    out[label] = squared;
   }
-  logits.other = -OTHER_K / 2;
-
-  let top = -Infinity;
-  for (const value of Object.values(logits)) top = Math.max(top, value);
-
-  const weights = {};
-  let total = 0;
-  for (const [label, value] of Object.entries(logits)) {
-    weights[label] = Math.exp(value - top);
-    total += weights[label];
-  }
-  for (const label of Object.keys(weights)) weights[label] /= total;
-  return weights;
+  return out;
 }
 
 /**
- * Blend the personal layer into the base model's probabilities.
+ * Correct the base model's reading of one frame.
  *
  * @param {string[]} classes model class order
  * @param {ArrayLike<number>} probabilities base softmax, same order
@@ -174,25 +207,36 @@ export function applyPersonal(classes, probabilities, model, vector) {
   const out = Array.from(probabilities, Number);
   const index = new Map(classes.map((label, i) => [label, i]));
 
-  const personal = personalScores(model, vector);
-  const calibrated = model.classes.filter((label) => index.has(label));
-  let mass = 0;
-  for (const label of calibrated) mass += out[index.get(label)];
-  if (mass <= EPS) return out;
+  const corrections = model.corrections ?? {};
+  if (!Object.keys(corrections).length) return out;
 
-  const confidence = 1 - personal.other;
-  if (confidence <= EPS) return out;
+  let baseIndex = 0;
+  for (let i = 1; i < out.length; i += 1) if (out[i] > out[baseIndex]) baseIndex = i;
+  const targets = corrections[classes[baseIndex]];
+  if (!targets || !targets.length) return out;
 
-  let personalTotal = 0;
-  for (const label of calibrated) personalTotal += personal[label];
-
-  for (const label of calibrated) {
-    const personalShare = personalTotal > EPS ? personal[label] / personalTotal : 0;
-    const baseShare = out[index.get(label)] / mass;
-    const share = confidence * personalShare + (1 - confidence) * baseShare;
-    out[index.get(label)] = mass * share;
+  // One distance pass, then the nearest mapped target. When the base misreads
+  // two letters the same way (S for both M and N), geometry decides.
+  const measured = personalDistances(model, vector);
+  let target = null;
+  for (const label of targets) {
+    if (!(label in measured)) continue;
+    if (target === null || measured[label] < measured[target]) target = label;
   }
+  if (target === null || !index.has(target)) return out;
 
+  const threshold = (model.gate ?? GATE) * Math.max(model.expected, EPS);
+  if (measured[target] > threshold) return out;
+
+  const baseDistance = measured[classes[baseIndex]];
+  const alpha =
+    baseDistance === undefined
+      ? 1
+      : Math.min(1, Math.max(0, (baseDistance - measured[target]) / threshold));
+  if (alpha <= 0) return out;
+
+  out[index.get(target)] += alpha * out[baseIndex];
+  out[baseIndex] *= 1 - alpha;
   return out;
 }
 

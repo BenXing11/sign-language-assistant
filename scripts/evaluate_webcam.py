@@ -90,10 +90,14 @@ def main() -> None:
     unsure = 0
 
     for sample in letters:
-        frames = sample.get("frames") or []
+        frames = [frame for frame in (sample.get("frames") or []) if frame and len(frame) == 63]
         if not frames:
             continue
-        label, probability = predict(model, frames[0])
+        # Score the hold, not its first frame. The first frame is often still
+        # moving into the shape, and scripts/evaluate_personal.py averages the
+        # same way, so one hold must mean one handshape in both reports.
+        vector = [sum(frame[d] for frame in frames) / len(frames) for d in range(63)]
+        label, probability = predict(model, vector)
         truth = sample["label"]
         counts[truth][label] += 1
         confidences.append(probability)
