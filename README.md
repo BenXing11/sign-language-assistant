@@ -130,6 +130,10 @@ Every number below comes from a real run; the reports are in `eval/` and on
   one signer, one camera, one room, one day. `/eval` shows it in its own card,
   separate from the dataset number. To extend it, record at `/record`, export
   JSON, save it in `data/webcam/`, then `python scripts/evaluate_webcam.py`.
+- This 72-hold take doubles as the blind test for the layer below, so it was
+  recorded after the owner had seen which letters the shipped model misreads.
+  Treat 66.7% as this setup's number, not a population estimate; the earlier
+  15-hold take, recorded before that feedback, agrees with it.
 
 ### Personal calibration
 
@@ -168,8 +172,12 @@ Every number below comes from a real run; the reports are in `eval/` and on
   anyone else.
 - Caveats that belong next to the number: one signer, one camera, two takes, same
   day; the owner had already seen the list of misread letters before recording
-  the test take, so expectation bias cannot be ruled out; and the design was
-  frozen before the test session was scored. `python scripts/evaluate_personal.py`
+  the test take, so expectation bias cannot be ruled out; and the correction
+  rule and its gate were frozen before the test session was scored. One detail
+  changed after scoring: the pre-registered map rule was "any hold disagrees",
+  the shipped rule is "most holds". Both were run on the test session and give
+  the same 57/72 with nothing broken, because the only extra mapping (A, from a
+  single hold of three) never fires. `python scripts/evaluate_personal.py`
   reproduces the report from the two sessions it names, and `/eval` prints both
   directions — fixed and broken — rather than an average.
 
