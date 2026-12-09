@@ -399,6 +399,9 @@ def main() -> int:
             "other_signer_changed": other["changed"] if other else None,
         })
 
+    base_percent = f"{base_hit / total:.1%}" if total else "unknown"
+    personal_percent = f"{personal_hit / total:.1%}" if total else "unknown"
+
     report = {
         "measured_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "source": "recordings exported from /calibrate and /record by the project owner",
@@ -447,7 +450,7 @@ def main() -> int:
             "One signer, one camera, two separate takes. Calibration fixes only the confusions it "
             "saw on this hand, so a wrong base reading that did not appear in the calibration "
             "session is left alone: "
-            f"{report['accuracy']['base']:.1%} became {report['accuracy']['personal']:.1%}, not "
+            f"{base_percent} became {personal_percent}, not "
             "100%. It is only as good as the signs it was recorded with: a wrong shape teaches a "
             "wrong correction. A layer scored on the session it learned from would overstate "
             "itself, which is why the calibration and test recordings are kept apart. "

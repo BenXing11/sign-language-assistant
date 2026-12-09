@@ -17,5 +17,7 @@ Withdrawn figures, from that take:
 
 The recordings are in `data/archive/old-handshapes/` (gitignored). The code and
 tests that produced these reports still exist; only the numbers are withdrawn.
-A clean baseline recorded with correct one-handed ASL will replace them, and
-`/eval` will read the new report from `eval/`, not from this folder.
+A clean baseline recorded with correct one-handed ASL has since replaced them:
+the shipped model scores 63.9% across 144 correct-sign holds, and calibration
+moves 69.4% to 73.6% on a blind take. `/eval` reads the current reports from
+`eval/`, not from this folder.

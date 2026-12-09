@@ -1,0 +1,229 @@
+{
+  "measured_at": "2026-12-09T13:42:47+00:00",
+  "source": "recordings exported from /record by the project owner",
+  "files": [
+    "20261209-124738-calibration-correct-signs-baseline.json",
+    "20261209-134042-check-session.json"
+  ],
+  "samples": 144,
+  "accuracy": {
+    "overall": 0.6389
+  },
+  "coverage": {
+    "letters_recorded": 24,
+    "letters_total": 24,
+    "missing": [],
+    "word_samples_ignored": 0
+  },
+  "confidence": {
+    "mean": 0.8995,
+    "below_threshold": 0,
+    "threshold": 0.5
+  },
+  "per_class": {
+    "A": {
+      "support": 6,
+      "correct": 6,
+      "accuracy": 1.0
+    },
+    "B": {
+      "support": 6,
+      "correct": 6,
+      "accuracy": 1.0
+    },
+    "C": {
+      "support": 6,
+      "correct": 6,
+      "accuracy": 1.0
+    },
+    "D": {
+      "support": 6,
+      "correct": 6,
+      "accuracy": 1.0
+    },
+    "E": {
+      "support": 6,
+      "correct": 6,
+      "accuracy": 1.0
+    },
+    "F": {
+      "support": 6,
+      "correct": 6,
+      "accuracy": 1.0
+    },
+    "G": {
+      "support": 6,
+      "correct": 0,
+      "accuracy": 0.0
+    },
+    "H": {
+      "support": 6,
+      "correct": 3,
+      "accuracy": 0.5
+    },
+    "I": {
+      "support": 6,
+      "correct": 6,
+      "accuracy": 1.0
+    },
+    "K": {
+      "support": 6,
+      "correct": 6,
+      "accuracy": 1.0
+    },
+    "L": {
+      "support": 6,
+      "correct": 6,
+      "accuracy": 1.0
+    },
+    "M": {
+      "support": 6,
+      "correct": 0,
+      "accuracy": 0.0
+    },
+    "N": {
+      "support": 6,
+      "correct": 0,
+      "accuracy": 0.0
+    },
+    "O": {
+      "support": 6,
+      "correct": 6,
+      "accuracy": 1.0
+    },
+    "P": {
+      "support": 6,
+      "correct": 0,
+      "accuracy": 0.0
+    },
+    "Q": {
+      "support": 6,
+      "correct": 0,
+      "accuracy": 0.0
+    },
+    "R": {
+      "support": 6,
+      "correct": 6,
+      "accuracy": 1.0
+    },
+    "S": {
+      "support": 6,
+      "correct": 3,
+      "accuracy": 0.5
+    },
+    "T": {
+      "support": 6,
+      "correct": 0,
+      "accuracy": 0.0
+    },
+    "U": {
+      "support": 6,
+      "correct": 6,
+      "accuracy": 1.0
+    },
+    "V": {
+      "support": 6,
+      "correct": 5,
+      "accuracy": 0.8333
+    },
+    "W": {
+      "support": 6,
+      "correct": 6,
+      "accuracy": 1.0
+    },
+    "X": {
+      "support": 6,
+      "correct": 0,
+      "accuracy": 0.0
+    },
+    "Y": {
+      "support": 6,
+      "correct": 3,
+      "accuracy": 0.5
+    }
+  },
+  "confusions": [
+    {
+      "truth": "G",
+      "predicted_as": "P",
+      "count": 6
+    },
+    {
+      "truth": "Q",
+      "predicted_as": "N",
+      "count": 6
+    },
+    {
+      "truth": "X",
+      "predicted_as": "P",
+      "count": 6
+    },
+    {
+      "truth": "M",
+      "predicted_as": "E",
+      "count": 5
+    },
+    {
+      "truth": "H",
+      "predicted_as": "Q",
+      "count": 3
+    },
+    {
+      "truth": "N",
+      "predicted_as": "S",
+      "count": 3
+    },
+    {
+      "truth": "N",
+      "predicted_as": "E",
+      "count": 3
+    },
+    {
+      "truth": "P",
+      "predicted_as": "N",
+      "count": 3
+    },
+    {
+      "truth": "P",
+      "predicted_as": "M",
+      "count": 3
+    },
+    {
+      "truth": "S",
+      "predicted_as": "E",
+      "count": 3
+    },
+    {
+      "truth": "T",
+      "predicted_as": "S",
+      "count": 3
+    },
+    {
+      "truth": "T",
+      "predicted_as": "A",
+      "count": 3
+    },
+    {
+      "truth": "Y",
+      "predicted_as": "I",
+      "count": 3
+    },
+    {
+      "truth": "M",
+      "predicted_as": "I",
+      "count": 1
+    },
+    {
+      "truth": "V",
+      "predicted_as": "K",
+      "count": 1
+    }
+  ],
+  "model": {
+    "name": "letters-mlp",
+    "version": 1,
+    "dataset_test_accuracy": 0.9746
+  },
+  "normalizer": "wrist-scale-v1",
+  "caveat": "One person, one camera, one room, and a small number of samples. These recordings were never part of training. Treat the number as a rough signal about this setup, not as a benchmark of sign language recognition."
+}

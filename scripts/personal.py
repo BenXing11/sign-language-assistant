@@ -30,9 +30,10 @@ This layer is therefore a correction, not a classifier:
     the target and nothing else, so the result is still a distribution and every
     uncalibrated letter keeps its probability.
 
-The first measurement of this layer used webcam takes with incorrect handshapes;
-those numbers are retired to eval/archive/ and are not evidence about the layer.
-New evidence needs a correct-sign calibration take and a separate blind take.
+The first measurement used takes with incorrect handshapes and is retired to
+eval/archive/. With correct signs, fitted on one take and scored on a separate
+blind take: base 69.4% -> 73.6%, three holds fixed, none broken, and 0 of 1,219
+predictions changed on the dataset signer.
 
 The browser twin is web/js/personal.js. Change one, change the other and run
 scripts/test_personal_parity.py.

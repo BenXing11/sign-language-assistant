@@ -32,9 +32,10 @@
 //   * the correction moves alpha of the base's mass on the wrong letter onto the
 //     target and nothing else.
 //
-// The old measurement (72 holds, base 66.7% -> 79.2%) was recorded with wrong
-// handshapes and is archived, not published. New evidence requires a correct-sign
-// calibration take and a separate blind take.
+// The old measurement used incorrect handshapes and is archived. With correct
+// signs, fitted on one take and scored on a separate blind take: 69.4% -> 73.6%,
+// three holds fixed, none broken, and 0 of 1,219 predictions changed on the
+// dataset signer.
 //
 // The Python twin is scripts/personal.py. Change one, change the other and run
 // scripts/test_personal_parity.py.
