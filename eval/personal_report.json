@@ -1,5 +1,5 @@
 {
-  "measured_at": "2026-12-09T10:34:40+00:00",
+  "measured_at": "2026-12-09T12:15:09+00:00",
   "source": "recordings exported from /calibrate and /record by the project owner",
   "calibration": {
     "files": [
@@ -91,6 +91,86 @@
     "fixed": 9,
     "broken": 0,
     "leaky": false
+  },
+  "typed": {
+    "rule": "the same class must win 6 frames in a row at 0.62, then the gate locks until the shape changes (web/js/gate.js)",
+    "holds": 72,
+    "hold_frames": 6,
+    "holds_too_short": 0,
+    "confidence": 0.62,
+    "base": {
+      "correct": 43,
+      "wrong": 17,
+      "nothing": 12,
+      "accuracy": 0.5972,
+      "wrong_readings": [
+        {
+          "truth": "D",
+          "typed": "X",
+          "count": 3
+        },
+        {
+          "truth": "M",
+          "typed": "S",
+          "count": 3
+        },
+        {
+          "truth": "N",
+          "typed": "S",
+          "count": 3
+        },
+        {
+          "truth": "T",
+          "typed": "F",
+          "count": 3
+        },
+        {
+          "truth": "V",
+          "typed": "U",
+          "count": 2
+        },
+        {
+          "truth": "X",
+          "typed": "T",
+          "count": 2
+        },
+        {
+          "truth": "P",
+          "typed": "Q",
+          "count": 1
+        }
+      ]
+    },
+    "personal": {
+      "correct": 51,
+      "wrong": 8,
+      "nothing": 13,
+      "accuracy": 0.7083,
+      "wrong_readings": [
+        {
+          "truth": "T",
+          "typed": "F",
+          "count": 3
+        },
+        {
+          "truth": "V",
+          "typed": "U",
+          "count": 2
+        },
+        {
+          "truth": "X",
+          "typed": "T",
+          "count": 2
+        },
+        {
+          "truth": "P",
+          "typed": "Q",
+          "count": 1
+        }
+      ]
+    },
+    "fixed": 8,
+    "broken": 0
   },
   "fallback": {
     "signer": "the ASL Alphabet dataset signer, not the calibration signer",
@@ -453,5 +533,5 @@
     "dataset_test_accuracy": 0.9746
   },
   "normalizer": "wrist-scale-v1",
-  "caveat": "One signer, one camera, two takes 16 minutes apart on one day. The correction rule and its gate were fixed before the second take was scored, but the owner had already seen which letters the model misread, so expectation bias cannot be ruled out. Calibration fixes only the confusions it saw on this hand, so a wrong base reading that did not appear in the calibration session is left alone: 66.7% became 79.2%, not 100%. A layer scored on the session it learned from would overstate itself, which is why the two folders are kept apart."
+  "caveat": "One signer, one camera, two takes 16 minutes apart on one day. The correction rule and its gate were fixed before the second take was scored, but the owner had already seen which letters the model misread, so expectation bias cannot be ruled out. Calibration fixes only the confusions it saw on this hand, so a wrong base reading that did not appear in the calibration session is left alone: 66.7% became 79.2%, not 100%. A layer scored on the session it learned from would overstate itself, which is why the two folders are kept apart. Hold-averaged accuracy is also not what the app types: the typed block replays the live gate frame by frame, and it is lower because a hold can be right on average and still never gather enough steady frames to type."
 }

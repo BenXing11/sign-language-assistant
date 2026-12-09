@@ -304,6 +304,7 @@ function personalCard(report) {
   const accuracy = report.accuracy ?? {};
   const calibration = report.calibration ?? {};
   const test = report.test ?? {};
+  const typed = report.typed ?? null;
   const perClass = report.per_class ?? {};
   const ordered = Object.keys(perClass).sort(
     (a, b) => (perClass[a]?.personal_accuracy ?? 0) - (perClass[b]?.personal_accuracy ?? 0),
@@ -415,6 +416,47 @@ function personalCard(report) {
         stat("Holds tested", figure(test.holds)),
         stat("Fixed / broken", `${figure(accuracy.fixed)} / ${figure(accuracy.broken)}`),
       ),
+      typed
+        ? el(
+            "h2",
+            { class: "sub-title" },
+            "What the app would actually type",
+          )
+        : null,
+      typed
+        ? el(
+            "p",
+            { class: "body" },
+            "The table below scores the average of each hold. The app types from the live " +
+              `stream, so this replays that rule: ${typed.rule}. ` +
+              (typed.holds_too_short
+                ? `${figure(typed.holds_too_short)} hold(s) here are too short to ever type. `
+                : "") +
+              "A hold can be right on average and still never produce a letter.",
+          )
+        : null,
+      typed
+        ? el(
+            "dl",
+            { class: "stats stats--four" },
+            stat(
+              "Typed before",
+              `${figure(typed.base.correct)} / ${figure(typed.holds)}`,
+            ),
+            stat(
+              "Typed after",
+              `${figure(typed.personal.correct)} / ${figure(typed.holds)}`,
+            ),
+            stat(
+              "Wrong letter before / after",
+              `${figure(typed.base.wrong)} / ${figure(typed.personal.wrong)}`,
+            ),
+            stat(
+              "Nothing typed before / after",
+              `${figure(typed.base.nothing)} / ${figure(typed.personal.nothing)}`,
+            ),
+          )
+        : null,
       accuracy.leaky
         ? el(
             "p",

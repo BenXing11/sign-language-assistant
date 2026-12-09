@@ -4,20 +4,25 @@
 // project's owner for the three letters recorded so far, with N read as S every
 // time. The fix is not a bigger model, it is a few holds of this hand.
 //
-// One click = one letter. It records a short hold a few times, then stops, so the
-// target only changes when the user clicks the next letter. Auto-advancing read
-// as a race: the next letter appeared while the hand was still in the old shape.
+// One click = one letter. It adds a few holds for that letter, then stops, so
+// the target only changes when the user clicks the next letter. Auto-advancing
+// read as a race: the next letter appeared while the hand was still in the old
+// shape. Clicking a finished letter adds more holds rather than replacing them,
+// because posture drift is exactly what the extra holds are for.
 //
 // One hold = one saved sample, holding the letter for about half a second; the
 // burst inside it gives the layer a little natural jitter. Samples stay in this
 // browser (localStorage) and are turned into the personal layer on load, so the
-// live page can use them immediately. Nothing is uploaded.
+// live page can use them immediately. On the local server the export is also
+// written into data/sessions/, so the owner never has to move files by hand;
+// the deployed app falls back to a normal download.
 
 import { createLandmarker, openCamera, startLoop, describeCameraError, LANDMARKER_INFO } from "./hands.js";
 import { NORMALIZER, normalizeLandmarks } from "./normalize.js";
 import { createOverlay } from "./draw.js";
 import { loadMlp, predictMlp, bestClass } from "./mlp.js";
 import { buildPersonalModel, calibrationRows } from "./personal.js";
+import { saveOrDownload } from "./sessions.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -47,6 +52,9 @@ const ui = {
   hint: $("letter-hint"),
   stop: $("stop-btn"),
   undo: $("undo-btn"),
+  remove: $("remove-letter"),
+  removeBtn: $("remove-letter-btn"),
+  note: $("session-note"),
   json: $("download-json"),
   clear: $("clear-btn"),
   progress: $("progress-text"),
@@ -176,7 +184,13 @@ function buildGrid() {
   for (const letter of letters()) {
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = letter;
+    const name = document.createElement("span");
+    name.className = "letter-button__letter";
+    name.textContent = letter;
+    const count = document.createElement("span");
+    count.className = "letter-button__count";
+    count.setAttribute("aria-hidden", "true");
+    button.append(name, count);
     button.addEventListener("click", () => {
       runLetter(letter).catch(fail);
     });
@@ -203,14 +217,18 @@ function updateGrid() {
     else if (count) itemState = "partial";
     button.dataset.state = itemState;
     button.disabled = state.running || !state.ready;
-    button.setAttribute("aria-label", `${letter}: ${Math.min(count, target)} of ${target} holds`);
+    button.setAttribute("aria-label", `${letter}: ${count} hold${count === 1 ? "" : "s"}`);
+    const badge = button.querySelector(".letter-button__count");
+    if (badge) badge.textContent = count ? String(count) : "";
     if (count >= target) done += 1;
   }
 
   ui.total.textContent = `${done} of ${letters().length}`;
   ui.hint.textContent = state.ready
-    ? `Click a letter to record ${target} holds for it. It stops after that letter.`
+    ? `Click a letter to add ${target} holds. It stops after that letter; a finished letter adds more.`
     : "Click a letter once the camera is ready.";
+
+  renderRemoveOptions();
 
   const hasSamples = state.samples.length > 0;
   const last = state.samples.at(-1);
@@ -218,6 +236,24 @@ function updateGrid() {
   ui.undo.textContent = last ? `Delete last hold: ${last.label}` : "Delete last hold";
   ui.json.disabled = !hasSamples || state.running;
   ui.clear.disabled = !hasSamples || state.running;
+}
+
+/** The letters that have holds, so removing one is explicit rather than a
+ *  side effect of clicking it again. */
+function renderRemoveOptions() {
+  if (!ui.remove) return;
+  const totals = counts();
+  const chosen = ui.remove.value;
+  ui.remove.replaceChildren(new Option("Choose a letter", ""));
+
+  for (const letter of [...totals.keys()].sort()) {
+    ui.remove.append(new Option(`${letter} (${totals.get(letter)} holds)`, letter));
+  }
+
+  const stillThere = totals.has(chosen);
+  ui.remove.value = stillThere ? chosen : "";
+  ui.remove.disabled = state.running || totals.size === 0;
+  if (ui.removeBtn) ui.removeBtn.disabled = state.running || !ui.remove.value;
 }
 
 function renderSummary() {
@@ -351,32 +387,25 @@ async function runLetter(label) {
   }
 
   const target = holdsPerLetter();
-  let already = counts().get(label) ?? 0;
-
-  // A finished letter is the "I noticed later" case: offer to replace its holds
-  // rather than refusing, so any letter can be redone without clearing the set.
-  if (already >= target) {
-    if (!confirm(`${label} already has ${already} holds. Replace them with ${target} new holds?`)) {
-      setStatus(`Kept the ${already} holds for ${label}.`);
-      return;
-    }
-    state.samples = state.samples.filter((sample) => sample.label !== label);
-    persist();
-    renderGrid();
-    renderSummary();
-    already = 0;
-  }
+  const already = counts().get(label) ?? 0;
 
   state.stopRequested = false;
   setRunning(true);
-  setStatus("");
+  setStatus(
+    already
+      ? `Adding ${target} holds to the ${already} already recorded for ${label}.`
+      : "",
+  );
   let recorded = 0;
 
-  for (let hold = already; hold < target; hold += 1) {
+  for (let hold = 0; hold < target; hold += 1) {
     if (state.stopRequested) break;
 
     setTarget(label, hold);
-    setProgress(`${label} · hold ${hold + 1} of ${target}`, hold / target);
+    setProgress(
+      `${label} · hold ${hold + 1} of ${target}${already ? ` (${already} already saved)` : ""}`,
+      hold / target,
+    );
 
     let sample = null;
     for (let attempt = 1; attempt <= MAX_ATTEMPTS && !sample && !state.stopRequested; attempt += 1) {
@@ -412,7 +441,7 @@ async function runLetter(label) {
 
   if (stopped) {
     setStatus(
-      `Stopped. ${label} has ${total} of ${target} holds; click ${label} again to add the rest.`,
+      `Stopped. ${label} has ${total} hold${total === 1 ? "" : "s"}; click ${label} again to add more.`,
     );
     return;
   }
@@ -421,8 +450,8 @@ async function runLetter(label) {
     setStatus(
       recorded === 0
         ? `No hand was seen for ${label}, so nothing was saved. Click ${label} to try again.`
-        : `Saved ${recorded} hold${recorded === 1 ? "" : "s"} for ${label}, which now has ${total} of ` +
-            `${target}. Click ${label} again to finish it, or pick another letter.`,
+        : `Saved ${recorded} hold${recorded === 1 ? "" : "s"} for ${label}, which now has ${total}. ` +
+            `Click ${label} again to add the rest, or pick another letter.`,
     );
     return;
   }
@@ -518,7 +547,19 @@ function stamp() {
   return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
 }
 
-function exportJson() {
+function download(filename, text, type) {
+  const blob = new Blob([text], { type });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function exportJson() {
   const payload = {
     schema: SCHEMA,
     createdAt: new Date().toISOString(),
@@ -533,15 +574,26 @@ function exportJson() {
     samples: state.samples,
   };
 
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `slr-calibration-${stamp()}.json`;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  ui.json.disabled = true;
+  setStatus("Saving the calibration...");
+  const result = await saveOrDownload(
+    payload,
+    `slr-calibration-${stamp()}.json`,
+    download,
+    { purpose: "calibration", note: ui.note?.value.trim() ?? "" },
+  );
+  ui.json.disabled = !state.samples.length || state.running;
+
+  if (result.mode === "saved") {
+    setStatus(
+      `Saved ${result.saved.holds} holds to the project: ${result.saved.path}. ` +
+        "The live page already uses them from this browser.",
+    );
+  } else {
+    setStatus(
+      "Saved a download instead: the local save endpoint is not available on this deployment.",
+    );
+  }
 }
 
 async function importJson(file) {
@@ -669,6 +721,22 @@ ui.stop.addEventListener("click", () => {
 });
 
 ui.undo.addEventListener("click", deleteLastHold);
+
+ui.remove?.addEventListener("change", () => {
+  if (ui.removeBtn) ui.removeBtn.disabled = state.running || !ui.remove.value;
+});
+
+ui.removeBtn?.addEventListener("click", () => {
+  const letter = ui.remove.value;
+  if (!letter) return;
+  const total = counts().get(letter) ?? 0;
+  if (!confirm(`Delete all ${total} holds for ${letter}?`)) return;
+  state.samples = state.samples.filter((sample) => sample.label !== letter);
+  persist();
+  renderGrid();
+  renderSummary();
+  setStatus(`Deleted ${total} holds for ${letter}. Click ${letter} to record it again.`);
+});
 
 ui.holds.addEventListener("change", () => {
   renderGrid();

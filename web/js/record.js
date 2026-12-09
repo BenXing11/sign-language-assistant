@@ -1,16 +1,23 @@
-// Recording page: capture labelled landmark samples and hand them back as
-// JSON or CSV. Nothing is uploaded - samples stay in this browser until you
-// download them, and later they get copied into data/own/ by hand.
+// Recording page: capture labelled landmark holds and hand them back as JSON or
+// CSV. Nothing is uploaded. On the local server the JSON is written into
+// data/sessions/ as a check take; on the deployed app it downloads instead.
+//
+// These recordings are scored, never fitted: calibration lives on /calibrate.
+// Every letter sample is a short hold (half a second), not one lucky frame, so
+// the same gate the app uses can be replayed over it.
 
 import { createLandmarker, openCamera, startLoop, describeCameraError, LANDMARKER_INFO } from "./hands.js";
 import { NORMALIZER, normalizeLandmarks } from "./normalize.js";
 import { createOverlay } from "./draw.js";
+import { saveOrDownload } from "./sessions.js";
 
 const $ = (id) => document.getElementById(id);
 
 const SCHEMA = "slr-samples/1";
 const STORE_KEY = "slr-samples.v1";
 const WORD_MS = 1200;          // word-sign sequence length
+const LETTER_HOLD_MS = 500;    // a letter sample is a short hold, not one frame
+const LETTER_MIN_FRAMES = 5;   // fewer and the hand was not really holding
 const WORD_MIN_FILL = 0.5;     // keep a sample only if this share of frames had a hand
 const LETTER_WAIT_MS = 2500;   // how long to wait for a hand after the countdown
 const FRESH_MS = 300;          // a detection older than this is not "the hand right now"
@@ -28,6 +35,7 @@ const ui = {
   count: $("sample-count"),
   lighting: $("tag-lighting"),
   distance: $("tag-distance"),
+  note: $("session-note"),
   captureNote: $("capture-note"),
   start: $("start-btn"),
   stop: $("stop-btn"),
@@ -173,8 +181,8 @@ function renderCaptureNote() {
   const kind = kindFor(label);
   ui.captureNote.textContent =
     kind === "word"
-      ? `Sequence · ${(WORD_MS / 1000).toFixed(1)} s of signing per sample`
-      : "Static frame · hold the sign still";
+      ? `Sequence — ${(WORD_MS / 1000).toFixed(1)} s of signing per sample`
+      : "Short hold — half a second, keep the sign still";
 }
 
 /* ----------------------------------------------------------------- capture */
@@ -213,15 +221,35 @@ async function waitForHand(maxAgeMs = FRESH_MS) {
 
 async function captureLetter(label) {
   setCue("Hold still");
-  const vector = await waitForHand();
+  if (!(await waitForHand())) {
+    setCue("");
+    return null;
+  }
+
+  const startedAt = performance.now();
+  const frames = [];
+  let lastAt = -1;
+
+  while (performance.now() - startedAt < LETTER_HOLD_MS) {
+    if (state.stopRequested) break;
+    const hand = freshHand(200);
+    if (hand && hand.at !== lastAt) {
+      lastAt = hand.at;
+      const vector = normalizeLandmarks(hand.landmarks);
+      if (vector) frames.push({ vector, t: Math.round(performance.now() - startedAt) });
+    }
+    await sleep(20);
+  }
   setCue("");
-  if (!vector) return null;
+
+  if (frames.length < LETTER_MIN_FRAMES) return null;
+  const durationMs = frames.at(-1).t - frames[0].t || LETTER_HOLD_MS;
   return buildSample({
     label,
     kind: "letter",
-    frames: [{ vector, t: 0 }],
-    durationMs: 0,
-    fps: null,
+    frames,
+    durationMs,
+    fps: Math.round((frames.length / durationMs) * 1000),
   });
 }
 
@@ -340,7 +368,7 @@ function download(filename, text, type) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function exportJson() {
+async function exportJson() {
   const payload = {
     schema: SCHEMA,
     createdAt: new Date().toISOString(),
@@ -354,7 +382,26 @@ function exportJson() {
     },
     samples: state.samples,
   };
-  download(`slr-samples-${stamp()}.json`, JSON.stringify(payload, null, 2), "application/json");
+
+  ui.json.disabled = true;
+  setStatus("Saving this take as a check session...");
+  const result = await saveOrDownload(payload, `slr-samples-${stamp()}.json`, download, {
+    purpose: "check",
+    note: ui.note?.value.trim() ?? "",
+  });
+  ui.json.disabled = !state.samples.length;
+
+  if (result.mode === "saved") {
+    setStatus(
+      `Saved ${result.saved.holds} holds to ${result.saved.path}. ` +
+        "This take is held out: it will be scored, never fitted.",
+    );
+  } else {
+    setStatus(
+      "Saved a download instead. Copy it into data/webcam/, or run the app locally to save " +
+        "directly into data/sessions/.",
+    );
+  }
 }
 
 function exportCsv() {

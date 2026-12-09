@@ -14,6 +14,7 @@ import { loadMlp, predictMlp, bestClass } from "./mlp.js";
 import { buildPersonalModel, applyPersonal, calibrationRows } from "./personal.js";
 import { loadWords, predictWords, bestWord, resampleFrames } from "./words.js";
 import { createGate } from "./gate.js";
+import { applyCommit, controlAction } from "./controls.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -103,24 +104,31 @@ function renderGuess(label, probability, note) {
   guessNoteEl.textContent = note;
 }
 
-/** Commit what the user spelled: letters, space, or a whole word sign. */
+/** Append text that did not come from the gate: word signs and the buttons. */
 function append(text) {
   state.tokens.push(...text);
   renderTranscript();
 }
 
+/** Commit what the user spelled. Returns the line shown under the guess.
+ *
+ * A committed `del` is deliberately not applied: the delete shape is close to
+ * ordinary letters on this hand, and the Delete button is always there. See
+ * web/js/controls.js for the rule and its tests.
+ */
 function commitLetter(label) {
-  if (label === "space") {
-    append(" ");
-    flash("space");
-  } else if (label === "del") {
-    state.tokens.pop();
-    renderTranscript();
-    flash("delete");
-  } else {
-    append(label);
-    flash(label);
+  const action = controlAction(label);
+
+  if (action === "blocked") {
+    return "That shape reads as delete. Nothing was deleted - use the Delete button.";
   }
+
+  state.tokens = applyCommit(state.tokens, label);
+  renderTranscript();
+  flash(action === "space" ? "space" : label);
+  return action === "space"
+    ? "Space added. Change shape to continue."
+    : "Added. Change shape to continue.";
 }
 
 /* ------------------------------------------------------------------ letters */
@@ -139,8 +147,8 @@ function handleLetter(landmarks, now) {
   const outcome = gate.frame(best.label, best.probability, now);
 
   if (outcome.committed) {
-    commitLetter(outcome.committed);
-    renderGuess(best.label, best.probability, "Added. Change shape to continue.");
+    const note = commitLetter(outcome.committed);
+    renderGuess(best.label, best.probability, note);
     return;
   }
 

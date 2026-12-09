@@ -16,6 +16,10 @@ WEB = ROOT / "web"
 # Reports written by the training scripts. Committed, so the deployed app can
 # show real numbers instead of a claim.
 EVAL = ROOT / "eval"
+# Recordings the browser saves back to the project while it runs locally, so the
+# owner does not have to download and move files by hand. Gitignored via data/,
+# and the endpoint that writes here is disabled on the deployed app.
+SESSIONS = ROOT / "data" / "sessions"
 
 load_dotenv(ROOT / ".env")
 

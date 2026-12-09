@@ -53,6 +53,12 @@ LANDMARKS = ROOT / "data" / "landmarks" / "letters.npz"
 # check scores exactly the frames the model was not trained on.
 DATASET_SEED = 20261208
 
+# The app's typing rule, mirrored from web/js/gate.js and tested by
+# scripts/test_gate.mjs. Scoring a hold's average answers "is the shape right";
+# this answers "would the app type it", which is the number a user experiences.
+TYPED_HOLD_FRAMES = 6
+TYPED_CONFIDENCE = 0.62
+
 
 def read(paths: list[Path]) -> list[dict]:
     payloads = []
@@ -113,6 +119,127 @@ def score(rows: list[dict], classes: list[str], base_probs: list[list[float]], l
     }
 
 
+def sample_ids(payloads: list[dict]) -> set[str]:
+    """The holds' own ids, so overlap is detected by content, not only by name.
+
+    Two files can be the same take saved twice under different names, or one can
+    be a superset of the other. Comparing names alone would publish a leaky
+    score in both cases.
+    """
+    return {
+        sample["id"]
+        for payload in payloads
+        for sample in payload.get("samples", [])
+        if isinstance(sample.get("id"), str)
+    }
+
+
+def read_holds(payloads: list[dict]) -> list[dict]:
+    """Every letter hold with its frames kept, for the typing simulation."""
+    holds = []
+    for payload in payloads:
+        for sample in payload.get("samples", []):
+            if sample.get("kind") not in (None, "letter"):
+                continue
+            frames = [frame for frame in sample.get("frames", []) if frame and len(frame) == 63]
+            if frames:
+                holds.append({"label": sample["label"], "frames": frames})
+    return holds
+
+
+def typed_letter(
+    classes: list[str],
+    layer: dict | None,
+    frames: list[list[float]],
+    base_probs: list[list[float]],
+) -> str | None:
+    """The letter the app would type from one hold, or None if it types nothing.
+
+    Mirrors web/js/gate.js: the same class must win TYPED_HOLD_FRAMES frames in
+    a row at or above TYPED_CONFIDENCE. Each recording is one attempt, so the
+    first commit is the answer the user would see.
+    """
+    candidate = None
+    hold = 0
+    for frame, base in zip(frames, base_probs):
+        probabilities = personal.apply(classes, base, layer, frame) if layer else base
+        index = max(range(len(probabilities)), key=probabilities.__getitem__)
+        if probabilities[index] < TYPED_CONFIDENCE:
+            candidate = None
+            hold = 0
+            continue
+        label = classes[index]
+        if label == candidate:
+            hold += 1
+        else:
+            candidate = label
+            hold = 1
+        if hold >= TYPED_HOLD_FRAMES:
+            return label
+    return None
+
+
+def typed_score(
+    model: dict,
+    classes: list[str],
+    holds: list[dict],
+    layer: dict | None,
+) -> dict:
+    """Score every hold the way the live page would: frame by frame, then type."""
+    total = len(holds)
+    too_short = sum(1 for hold in holds if len(hold["frames"]) < TYPED_HOLD_FRAMES)
+    tally = {name: Counter() for name in ("base", "personal")}
+    readings = {name: Counter() for name in ("base", "personal")}
+    fixed = broken = 0
+
+    for hold in holds:
+        truth = hold["label"]
+        base_probs = [forward(model, frame) for frame in hold["frames"]]
+        base_typed = typed_letter(classes, None, hold["frames"], base_probs)
+        personal_typed = typed_letter(classes, layer, hold["frames"], base_probs)
+
+        for name, typed in (("base", base_typed), ("personal", personal_typed)):
+            if typed is None:
+                tally[name]["nothing"] += 1
+            elif typed == truth:
+                tally[name]["correct"] += 1
+            else:
+                tally[name]["wrong"] += 1
+                readings[name][f"{truth}->{typed}"] += 1
+
+        fixed += int(base_typed != truth and personal_typed == truth)
+        broken += int(base_typed == truth and personal_typed != truth)
+
+    def block(name: str) -> dict:
+        counts = tally[name]
+        return {
+            "correct": counts["correct"],
+            "wrong": counts["wrong"],
+            "nothing": counts["nothing"],
+            "accuracy": round(counts["correct"] / total, 4) if total else None,
+            "wrong_readings": [
+                {"truth": pair.split("->")[0], "typed": pair.split("->")[1], "count": count}
+                for pair, count in readings[name].most_common()
+            ],
+        }
+
+    return {
+        "rule": (
+            f"the same class must win {TYPED_HOLD_FRAMES} frames in a row at "
+            f"{TYPED_CONFIDENCE:.2f}, then the gate locks until the shape changes "
+            f"(web/js/gate.js)"
+        ),
+        "holds": total,
+        "hold_frames": TYPED_HOLD_FRAMES,
+        "holds_too_short": too_short,
+        "confidence": TYPED_CONFIDENCE,
+        "base": block("base"),
+        "personal": block("personal"),
+        "fixed": fixed,
+        "broken": broken,
+    }
+
+
 def dataset_holdout() -> list[dict] | None:
     """The dataset signer's hold-out frames, replayed from train_letters.py's split.
 
@@ -164,8 +291,13 @@ def main() -> int:
     test_payloads = read(test_paths)
 
     overlap = {path.name for path in calibration_paths} & {path.name for path in test_paths}
+    shared_ids = sample_ids(calibration_payloads) & sample_ids(test_payloads)
+    leaky = bool(overlap or shared_ids)
     if overlap:
         print(f"WARNING: {', '.join(sorted(overlap))} is used for both calibration and test.")
+    if shared_ids:
+        print(f"WARNING: {len(shared_ids)} hold(s) appear in both calibration and test.")
+    if leaky:
         print("         That measures memorisation, not the layer. Keep a session out.")
     if len(test_paths) > 1:
         print(f"NOTE: {len(test_paths)} test sessions are pooled into one score "
@@ -200,6 +332,7 @@ def main() -> int:
     calibrated_test = 0
 
     test_base = [forward(model, row["vector"]) for row in test_rows]
+    typed = typed_score(model, classes, read_holds(test_payloads), layer)
 
     for row, base in zip(test_rows, test_base):
         truth = row["label"]
@@ -287,8 +420,9 @@ def main() -> int:
             "changed_predictions": changed,
             "fixed": fixed,
             "broken": broken,
-            "leaky": bool(overlap),
+            "leaky": leaky,
         },
+        "typed": typed,
         "fallback": fallback,
         "gate_sweep": sweep,
         "per_class": dict(sorted(per_class.items())),
@@ -316,7 +450,9 @@ def main() -> int:
             "Calibration fixes only the confusions it saw on this hand, so a wrong base reading "
             "that did not appear in the calibration session is left alone: 66.7% became 79.2%, not "
             "100%. A layer scored on the session it learned from would overstate itself, which is "
-            "why the two folders are kept apart."
+            "why the two folders are kept apart. Hold-averaged accuracy is also not what the app "
+            "types: the typed block replays the live gate frame by frame, and it is lower because "
+            "a hold can be right on average and still never gather enough steady frames to type."
         ),
     }
 
@@ -330,6 +466,13 @@ def main() -> int:
     print(f"base        : {report['accuracy']['base']:.1%}")
     print(f"personal    : {report['accuracy']['personal']:.1%}   "
           f"({changed} predictions changed, {fixed} fixed, {broken} broken)")
+    print(f"typed       : base {typed['base']['correct']}/{typed['holds']} "
+          f"({typed['base']['wrong']} wrong, {typed['base']['nothing']} nothing) -> "
+          f"personal {typed['personal']['correct']}/{typed['holds']} "
+          f"({typed['personal']['wrong']} wrong, {typed['personal']['nothing']} nothing)")
+    if typed["holds_too_short"]:
+        print(f"              {typed['holds_too_short']} hold(s) have fewer than "
+              f"{TYPED_HOLD_FRAMES} frames and can never type; score holds, not single frames")
     if report["accuracy"]["leaky"]:
         print("NOTE: calibration and test overlap, so these numbers are optimistic.")
     if fallback:

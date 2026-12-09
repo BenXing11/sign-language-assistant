@@ -1462,6 +1462,41 @@ input:disabled {
   opacity: 1;
 }
 
+.letters-grid button {
+  position: relative;
+}
+
+.letter-button__count {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  font-size: 0.58rem;
+  line-height: 1;
+  color: var(--accent);
+  opacity: 0.85;
+}
+
+.inline-field {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.inline-field select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.inline-field .button {
+  flex: 0 0 auto;
+  padding: 0 12px;
+  min-height: 42px;
+}
+
+.field-row--two {
+  grid-template-columns: 1fr 1fr;
+}
+
 .target-float {
   position: absolute;
   top: 12px;

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Calibrate your hand · Sign Language Assistant</title>
-  <meta name="description" content="Teach the fingerspelling classifier your own hand, one letter at a time. Every recording stays in this browser.">
+  <meta name="description" content="Teach the fingerspelling classifier your own hand, one letter at a time. Recordings stay in this browser; the local server can also score them.">
   <meta name="theme-color" content="#0b0d10">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0d10'/%3E%3Cpath d='M11 22V13m4 9V10m4 12v-7m4 7v-4' stroke='%235eead4' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/web/css/style.css">
@@ -40,8 +40,10 @@
         The shipped model learned one stranger's hand. Click a letter, hold it three times, and
         the app checks how the shipped model reads that handshape. Where it reads a letter as
         the same wrong letter every time, calibration records a correction; letters it already
-        reads correctly are left alone. Everything stays in this browser, and no recording is
-        ever sent to a server. It stops after each letter, so you set the pace.
+        reads correctly are left alone. Click a finished letter again to add more holds - that
+        is how a drifting handshape gets covered. Everything stays in this browser; when the app
+        runs on your own machine, <strong>Save session</strong> also writes the recording into
+        <code>data/sessions/</code> so it can be scored. Nothing is uploaded anywhere else.
       </p>
     </div>
 
@@ -82,6 +84,22 @@
           <input id="import-file" type="file" accept="application/json,.json">
         </div>
 
+        <div class="field-row field-row--two">
+          <div class="field">
+            <label for="session-note">Session note <span class="optional">optional</span></label>
+            <input id="session-note" type="text" maxlength="60" placeholder="e.g. laptop, right hand">
+          </div>
+          <div class="field">
+            <label for="remove-letter">Remove one letter</label>
+            <div class="inline-field">
+              <select id="remove-letter"></select>
+              <button id="remove-letter-btn" class="button button--ghost" type="button" disabled>
+                Clear letter
+              </button>
+            </div>
+          </div>
+        </div>
+
         <div class="actions">
           <button id="stop-btn" class="button button--rec" type="button" disabled>
             Stop recording
@@ -102,15 +120,18 @@
         <p id="storage-warning" class="warning" hidden></p>
 
         <div class="export-row">
-          <button id="download-json" class="button" type="button" disabled>Download JSON</button>
+          <button id="download-json" class="button" type="button" disabled
+                  title="Writes into data/sessions/ on the local server; downloads a file on the deployed app.">
+            Save session
+          </button>
           <button id="clear-btn" class="button button--ghost" type="button" disabled>Clear</button>
         </div>
 
         <div class="notice notice--quiet">
-          <strong>Saved in this browser only.</strong>
-          Your calibration is used on this device straight away. Download it if you want to keep
-          it, move it to another browser, or score it with <code>scripts/evaluate_personal.py</code>.
-          Keep a separate session in <code>data/webcam/</code> as the test set — a layer scored on
+          <strong>Saved in this browser, and to the project when it runs locally.</strong>
+          The live page uses your calibration straight away. On the local server, Save writes the
+          session into <code>data/sessions/</code> for scoring; on the deployed app it downloads a
+          file instead. Keep a separate <em>check</em> take to measure the result: a layer scored on
           the session it learned from proves nothing.
         </div>
       </div>
@@ -118,7 +139,7 @@
   </main>
 
   <footer class="footer">
-    <span>Calibration never leaves this device until you download it.</span>
+    <span>Calibration is read from this browser; the local server can also store it in data/sessions/.</span>
     <span><a href="/">Fingerspell</a> · <a href="/talk">Speak</a> · <a href="/record">Record samples</a> · <a href="/eval">Evaluation</a></span>
   </footer>
 

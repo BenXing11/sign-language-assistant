@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Record samples · Sign Language Assistant</title>
-  <meta name="description" content="Capture labelled hand landmark samples from your webcam as JSON or CSV.">
+  <meta name="description" content="Capture labelled hand landmark holds from your webcam as a held-out check session. Scored, never fitted.">
   <meta name="theme-color" content="#0b0d10">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0d10'/%3E%3Cpath d='M11 22V13m4 9V10m4 12v-7m4 7v-4' stroke='%235eead4' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/web/css/style.css">
@@ -37,9 +37,10 @@
       <p class="eyebrow">Your own test set</p>
       <h1>Record samples</h1>
       <p class="lede">
-        Every sign you record here is held back from training and used only to test. Aim for
-        20–30 samples per sign, and vary the things a real room varies: lighting, distance
-        from the camera, and how far you sit off-centre.
+        Every hold recorded here is held out: it is scored, never used to fit calibration (that
+        lives on the <a href="/calibrate">Calibrate</a> page). For a quick check take, record three
+        holds of each letter that misreads. For a broader test set, record 20–30 per letter and
+        vary lighting, distance and how far you sit off-centre.
       </p>
     </div>
 
@@ -86,7 +87,12 @@
             </div>
           </div>
 
-          <p class="capture-note" id="capture-note">Static frame · hold the sign still</p>
+          <div class="field">
+            <label for="session-note">Session note <span class="optional">optional</span></label>
+            <input id="session-note" type="text" maxlength="60" placeholder="e.g. f square-on, t tucked">
+          </div>
+
+          <p class="capture-note" id="capture-note">Short hold — half a second, keep the sign still</p>
 
           <div class="actions">
             <button id="start-btn" class="button button--primary" type="button" disabled>
@@ -116,21 +122,26 @@
         </div>
 
         <div class="export-row">
-          <button id="download-json" class="button" type="button" disabled>Download JSON</button>
+          <button id="download-json" class="button" type="button" disabled
+                  title="Writes into data/sessions/ on the local server; downloads a file on the deployed app.">
+            Save check session
+          </button>
           <button id="download-csv" class="button" type="button" disabled>Download CSV</button>
           <button id="clear-btn" class="button button--ghost" type="button" disabled>Clear</button>
         </div>
 
         <div class="notice notice--quiet">
-          Samples are kept in this browser only. Download them and copy the file into
-          <code>data/webcam/</code> for the webcam test set.
+          <strong>Held out on purpose.</strong>
+          On the local server, Save writes the take into <code>data/sessions/</code>; on the
+          deployed app it downloads a file. Either way this take is scored, never fitted, so the
+          number it produces still means something.
         </div>
       </div>
     </section>
   </main>
 
   <footer class="footer">
-    <span>Samples never leave this device until you download them.</span>
+    <span>Samples leave this browser only through Save: data/sessions/ locally, a download on the deployed app.</span>
     <span><a href="/">Fingerspell</a> · <a href="/talk">Speak</a> · <a href="/calibrate">Calibrate</a> · <a href="/api/config">Config</a></span>
   </footer>
 

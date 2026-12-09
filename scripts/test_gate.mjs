@@ -1,12 +1,13 @@
 // Behavioural test for the letter gate. No browser needed:
 //     node scripts/test_gate.mjs
 //
-// These are the four ways a fingerspelling app becomes unusable, and each one
-// has a test: letters typed on a glancing frame, letters typed twice, the same
-// letter impossible to type twice on purpose, and a low-confidence guess
-// leaking into the text.
+// These are the ways a fingerspelling app becomes unusable, and each one has a
+// test: letters typed on a glancing frame, letters typed twice, the same letter
+// impossible to type twice on purpose, a low-confidence guess leaking into the
+// text, and a control class (delete) that must never act on its own.
 
 import { createGate, DEFAULTS } from "../web/js/gate.js";
+import { applyCommit, controlAction } from "../web/js/controls.js";
 
 let failures = 0;
 
@@ -101,6 +102,31 @@ function check(name, actual, expected) {
   for (let i = 0; i < DEFAULTS.holdFrames; i += 1) gate.frame("L", 0.9, i * 33);
   const unlocked = gate.idle(DEFAULTS.holdFrames * 33 + DEFAULTS.releaseMs - 50);
   check("short dropout does not unlock", unlocked, false);
+}
+
+/* 9. The control classes. The gate may report `del`, but the transcript must
+ *    not act on it: a delete it did not mean destroys text the user spelled.
+ *    Space stays allowed, so hand-space still works while fingerspelling. */
+{
+  const gate = createGate();
+  let committed = null;
+  for (let i = 0; i < DEFAULTS.holdFrames; i += 1) {
+    const outcome = gate.frame("del", 0.9, i * 33);
+    if (outcome.committed) committed = outcome.committed;
+  }
+  check("the gate still reports the delete shape", committed, "del");
+  check("delete is blocked", controlAction("del"), "blocked");
+  check("space is allowed", controlAction("space"), "space");
+  check("a letter is a letter", controlAction("Q"), "letter");
+
+  check("delete cannot remove a character", applyCommit(["A", "B"], "del"), ["A", "B"]);
+  check("space appends one space", applyCommit(["A"], "space"), ["A", " "]);
+  check("a letter appends itself", applyCommit(["A"], "K"), ["A", "K"]);
+  check("applyCommit does not mutate its input", (() => {
+    const tokens = ["A"];
+    applyCommit(tokens, "del");
+    return tokens;
+  })(), ["A"]);
 }
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll gate checks passed.");

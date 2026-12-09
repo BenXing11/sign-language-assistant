@@ -35,22 +35,31 @@ whether the app reads their hand the same way a Deaf person would.
   chips to fingerspell. In this build word signs are off (no model, see
   Evaluation), so everything is fingerspelled. J and Z are struck through and
   labelled unsupported rather than silently dropped.
-- **`/calibrate` — make it your hand.** Click a letter, hold it three times, and
+- **`/calibrate` - make it your hand.** Click a letter, hold it three times, and
   the app runs the shipped classifier over those holds and shows what it reads
-  them as: *"the shipped model reads your N as S — calibration will fix that."*
+  them as: *"the shipped model reads your N as S - calibration will fix that."*
   Only a letter the model gets wrong the same way in most holds becomes a
-  correction, so a letter it already reads is never touched. It stops after each
-  letter, so you set the pace. A bad hold is removed with **Delete last hold**;
-  clicking a finished letter offers to replace it. Nothing is uploaded; the
-  calibration lives in `localStorage` and can be exported as JSON.
-- **`/record` — collect data.** Batch-record labelled letter frames or 1.2 s
-  word-sign sequences, keep them in `localStorage`, export JSON or CSV.
+  correction, so a letter it already reads is never touched. Clicking a finished
+  letter **adds** holds instead of replacing them, because a drifting handshape
+  needs coverage; **Clear letter** removes one letter explicitly and **Delete
+  last hold** removes a single bad hold. The calibration lives in `localStorage`
+  and is used by the live page immediately.
+- **`/record` - collect a held-out check take.** Batch-record labelled letter
+  holds (half a second each) or 1.2 s word-sign sequences, keep them in
+  `localStorage`, export JSON or CSV. These are scored, never fitted; calibration
+  happens on `/calibrate`.
+- **Saving without the download dance.** On the local server both pages write
+  the export straight into `data/sessions/` (`POST /api/sessions`), named by the
+  server, with a line in `data/sessions/log.jsonl`. `scripts/session_report.py`
+  reads them back hold by hold. On Render the endpoint answers 404 and the page
+  falls back to a normal file download, so the deployed app is unchanged.
 - **`/eval` — show the receipts.** Real measured numbers, a per-letter table, a
   confusion matrix, and a separate webcam card. If a report does not exist the
   page says "not measured" instead of inventing a number.
 - **API.** `GET /api/health`, `/api/config`, `/api/eval`; `POST /api/cleanup`
   (letters → sentence), `/api/cues` (sentence → signing cues), `/api/transcribe`
-  (audio → text). The endpoints that touch Groq run on the server only, so the
+  (audio → text), and `GET`/`POST /api/sessions` (recordings → `data/sessions/`,
+  loopback only). The endpoints that touch Groq run on the server only, so the
   key never reaches the browser.
 
 ## How the AI is used
@@ -128,8 +137,13 @@ Every number below comes from a real run; the reports are in `eval/` and on
   than hesitant.
 - These recordings are never used for training, and this is the honest number:
   one signer, one camera, one room, one day. `/eval` shows it in its own card,
-  separate from the dataset number. To extend it, record at `/record`, export
-  JSON, save it in `data/webcam/`, then `python scripts/evaluate_webcam.py`.
+  separate from the dataset number. To extend it, record a check take at
+  `/record` and press **Save check session**: on the local server it lands in
+  `data/sessions/`, then `python scripts/session_report.py --layer` scores each
+  take on its own. The older path (`export`, copy into `data/webcam/`, run
+  `python scripts/evaluate_webcam.py`) still works. Letter samples from this
+  build are half-second holds, so the same gate the app uses can be replayed
+  over them; the 72-hold take above predates that and is scored by its mean.
 - This 72-hold take doubles as the blind test for the layer below, so it was
   recorded after the owner had seen which letters the shipped model misreads.
   Treat 66.7% as this setup's number, not a population estimate; the earlier
@@ -143,6 +157,11 @@ Every number below comes from a real run; the reports are in `eval/` and on
 - Result: **base 66.7% (48/72) → 79.2% (57/72)**. Nine holds changed, all nine
   from wrong to right, and **none** from right to wrong: D (3, read as X), M (3,
   read as S) and N (3, read as S). The other 21 letters were untouched.
+- That is the hold-averaged number. The app types from a live frame stream, so
+  the report also replays its gate (six steady frames at 0.62): **43 of 72 holds
+  would type the right letter before calibration and 51 after**. Wrong letters
+  typed fall from 17 to 8; "nothing typed" rises from 12 to 13. `/eval` prints
+  both, because a hold can be right on average and still never produce a letter.
 - The correction map learned from the calibration session was `X→D`, `S→{M,N}`,
   `P→Q`, `F→T`, `K→V`.
 - This is the second design. The first re-weighted all calibrated letters and
@@ -177,9 +196,10 @@ Every number below comes from a real run; the reports are in `eval/` and on
   changed after scoring: the pre-registered map rule was "any hold disagrees",
   the shipped rule is "most holds". Both were run on the test session and give
   the same 57/72 with nothing broken, because the only extra mapping (A, from a
-  single hold of three) never fires. `python scripts/evaluate_personal.py`
-  reproduces the report from the two sessions it names, and `/eval` prints both
-  directions — fixed and broken — rather than an average.
+  single hold of three) never fires. `python scripts/evaluate_personal.py
+  --test "data/webcam/24 letters resigned.json"` reproduces the report from the
+  calibration session and that take, and `/eval` prints both directions — fixed
+  and broken — rather than an average.
 
 ### Word signs — Kaggle ASL Signs
 
@@ -207,6 +227,28 @@ uvicorn app.main:app --reload
 
 Open <http://127.0.0.1:8000>. The webcam needs `https://` or `localhost`; both
 paths are covered here, and Render serves HTTPS.
+
+On this local server the two recording pages can save straight into the project:
+press **Save session**, and the file appears in `data/sessions/` with a line in
+`data/sessions/log.jsonl`. `python scripts/session_report.py --list` shows what
+has arrived, `--report <file>` explains one take hold by hold, and `--layer` fits
+the calibration sessions and scores each check take separately. That folder is
+gitignored. The endpoint is refused on Render, where the same button downloads a
+file instead.
+
+`session_report.py` is for diagnosis. To turn saved takes into the committed
+report, point the scorer at them:
+
+```bash
+python scripts/evaluate_personal.py \
+  --calibration data/sessions/<calibration>.json \
+  --test data/sessions/<check>.json
+```
+
+That rewrites `eval/personal_report.json`, which `/eval` reads, and refuses to
+publish a run whose calibration and test sessions overlap (`leaky`). Keep the
+two sessions separate: a layer scored on the take it learned from proves
+nothing.
 
 ### Deploy
 
@@ -245,21 +287,28 @@ web/            vanilla JS frontend, no build step
   js/mlp.js       exported MLP forward pass
   js/personal.js  per-signer calibration layer, twin of scripts/personal.py
   js/gate.js      when a prediction becomes a typed letter
+  js/controls.js  what a committed space/delete is allowed to do
+  js/sessions.js  save a recording to data/sessions/, else download
   js/words.js     word-sign CNN interpreter + resampling
   models/         letters_mlp.json (388 kB); words_cnn.json when trained
 scripts/        dataset download, extraction, training, parity and behavioural tests
    personal.py         the calibration maths (Python twin)
    evaluate_webcam.py  scores recordings that were never trained on
    evaluate_personal.py base vs calibrated, on a session the layer never saw
-data/           gitignored: raw datasets, extracted landmarks, webcam recordings
+   session_report.py   reads data/sessions/ hold by hold; fits nothing
+data/           gitignored: raw datasets, landmarks, recordings, data/sessions/
 eval/           committed reports and confusion matrix: the source of every number
 render.yaml     free-tier blueprint kept in sync with the live service
 ```
 
 ## Privacy
 
-- Video never leaves the device. Landmarks are processed in the browser; the
-  recorder keeps samples in `localStorage` until the user downloads them.
+- Video never leaves the device. Landmarks are processed in the browser and
+  kept in `localStorage`; the recorder stores vectors, not images or video.
+- On the deployed app, **Save** downloads a JSON file. On the local server it
+  posts the same JSON to that same machine, which writes it into
+  `data/sessions/`. The endpoint answers 404 to anything that is not a loopback
+  request, and Render sets `RENDER=true`, so the public app has no write route.
 - Audio is uploaded only when the hearing person stops recording, is sent to
   Groq for transcription, and is not stored by this app.
 - No accounts, no analytics, no cookies. Groq's handling of requests is governed
@@ -268,11 +317,12 @@ render.yaml     free-tier blueprint kept in sync with the live service
 ## Tests and checks
 
 ```bash
-node scripts/test_gate.mjs              # 9 checks: held shapes, flicker, low confidence, repeats
+node scripts/test_gate.mjs              # 17 checks: holds, flicker, low confidence, controls
 python scripts/test_cues.py            # 13 checks: word signs, thank you, J/Z, digits
 python scripts/test_personal.py        # 26 checks: map, gate, multi-target, no invented mass
 python scripts/test_personal_parity.py # browser and Python fit the same layer
 python scripts/test_model_parity.py
+python scripts/test_sessions_api.py    # local save: loopback only, validated payloads
 python scripts/check_secrets.py
 ```
 
@@ -299,8 +349,12 @@ repository for key-shaped strings and fails if it finds one.
 - Calibration fixes only the confusions it actually saw. On a second take of the
   same hand, G→C and X→T appeared that the calibration session never produced, so
   they stay wrong: **79.2%, not 100%**.
-- Calibration is scored on whole holds, not single frames, and a session used to
-  fit the layer can never be the session used to score it.
+- Calibration is scored on whole holds and also through the typing gate: a hold
+  can be right on average and still never gather six steady frames. A session
+  used to fit the layer can never be the session used to score it.
+- The delete shape cannot type. The model confuses it with ordinary letters, so
+  a committed `del` is blocked and only the Delete button removes text; `space`
+  still comes from the hand.
 - No word-sign model is shipped: the rate-limited download left only four signs
   with usable counts and none for yes/no, so word mode is off and everything is
   fingerspelled.
