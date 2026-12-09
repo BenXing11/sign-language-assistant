@@ -33,6 +33,7 @@ const ui = {
   form: $("record-form"),
   label: $("label-select"),
   count: $("sample-count"),
+  next: $("next-letter"),
   lighting: $("tag-lighting"),
   distance: $("tag-distance"),
   note: $("session-note"),
@@ -181,8 +182,23 @@ function renderCaptureNote() {
   const kind = kindFor(label);
   ui.captureNote.textContent =
     kind === "word"
-      ? `Sequence — ${(WORD_MS / 1000).toFixed(1)} s of signing per sample`
-      : "Short hold — half a second, keep the sign still";
+      ? `Sequence - ${(WORD_MS / 1000).toFixed(1)} s of signing per sample`
+      : "Short hold - half a second, keep the sign still";
+}
+
+/** The letter offered by the Next letter button: one step on, wrapping at Y. */
+function nextLetterValue() {
+  const letters = state.config?.letters ?? [];
+  if (!letters.length) return null;
+  const index = letters.indexOf(ui.label.value);
+  return letters[(index + 1) % letters.length];
+}
+
+/** Keep the button honest: it names the letter it would jump to and stops while recording. */
+function updateNextLetter() {
+  const next = nextLetterValue();
+  ui.next.disabled = !next || state.running;
+  if (next) ui.next.title = `Next letter: ${next}`;
 }
 
 /* ----------------------------------------------------------------- capture */
@@ -304,6 +320,7 @@ async function runBatch() {
   state.stopRequested = false;
   ui.start.disabled = true;
   ui.stop.disabled = false;
+  updateNextLetter();
   ui.form.querySelectorAll("select, input").forEach((el) => (el.disabled = true));
 
   let captured = 0;
@@ -341,6 +358,7 @@ async function runBatch() {
   ui.start.disabled = false;
   ui.stop.disabled = true;
   ui.form.querySelectorAll("select, input").forEach((el) => (el.disabled = false));
+  updateNextLetter();
   setCue("");
   setProgress(
     `${captured} captured${skipped ? ` · ${skipped} skipped (no hand)` : ""} · ${displayLabel(label)}`,
@@ -475,6 +493,7 @@ async function boot() {
     state.config = await fetch("/api/config").then((r) => r.json());
     fillLabels(state.config);
     renderCaptureNote();
+    updateNextLetter();
     $("normalizer-note").textContent = state.config.normalizer;
   } catch (error) {
     setStatus("Could not read /api/config. Is the backend running?", { error: true });
@@ -525,7 +544,18 @@ async function boot() {
 
 /* ------------------------------------------------------------------- events */
 
-ui.label.addEventListener("change", renderCaptureNote);
+ui.label.addEventListener("change", () => {
+  renderCaptureNote();
+  updateNextLetter();
+});
+
+ui.next.addEventListener("click", () => {
+  const next = nextLetterValue();
+  if (!next) return;
+  ui.label.value = next;
+  renderCaptureNote();
+  updateNextLetter();
+});
 
 ui.start.addEventListener("click", () => {
   if (state.running) return;

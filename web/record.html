@@ -57,7 +57,11 @@
         <form id="record-form" class="form" novalidate>
           <div class="field">
             <label for="label-select">Sign to record</label>
-            <select id="label-select" name="label"></select>
+            <div class="inline-field">
+              <select id="label-select" name="label"></select>
+              <button id="next-letter" class="button button--ghost" type="button" disabled
+                      title="Jump to the next static letter">Next letter</button>
+            </div>
             <p class="hint" id="unsupported-note"></p>
           </div>
 
